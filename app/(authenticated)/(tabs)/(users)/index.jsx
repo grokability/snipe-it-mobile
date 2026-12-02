@@ -7,7 +7,7 @@ import { makeRequest } from "@/helpers/axiosConfig";
 import { userKeys } from "@/helpers/queryKeys";
 import { useRefreshOnFocus } from "@/hooks/useRefreshOnFocus";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { router, useNavigation } from "expo-router";
+import { router, Stack, useNavigation } from "expo-router";
 import { useColors } from "@/hooks/useThemeColors";
 import { Spacing, BorderRadius, Typography, FontWeight } from "@/constants/sizes";
 import { decode } from "html-entities";
@@ -23,8 +23,15 @@ import { PERMISSIONS } from "@/permissions/PermissionKeys";
 const PAGE_SIZE = 25;
 const AVATAR_SIZE = 64;
 
-const buildQuery = ({ offset = 0, search = '' }) => {
-    let query = `limit=${PAGE_SIZE}&offset=${offset}&sort=first_name&order=asc`;
+const USER_SORT_OPTIONS = [
+    { sort: 'first_name', label: 'general.first_name' },
+    { sort: 'last_name', label: 'general.last_name' },
+    { sort: 'username', label: 'general.username' },
+    { sort: 'created_at', label: 'general.created_at' },
+];
+
+const buildQuery = ({ offset = 0, search = '', sort, order }) => {
+    let query = `limit=${PAGE_SIZE}&offset=${offset}&sort=${sort}&order=${order}`;
 
     if (search) {
         query += `&search=${encodeURIComponent(search)}`;
@@ -44,6 +51,19 @@ export default function UsersScreen() {
 
     const [debouncedSearch, setDebouncedSearch] = useState('');
     const searchBarRef = useRef(null);
+    const [sort, setSort] = useState('first_name');
+    const [order, setOrder] = useState('asc');
+    const [sortIconSource, setSortIconSource] = useState(null);
+
+    useEffect(() => {
+        if (Platform.OS !== 'android') {
+            return;
+        }
+
+        Ionicons.getImageSource('swap-vertical', 24, colors.text).then((imageSource) => {
+            setSortIconSource(imageSource);
+        });
+    }, [colors.text]);
 
     const debouncedSetSearch = useMemo(
         () => debounce((value) => setDebouncedSearch(value), 300),
@@ -72,12 +92,12 @@ export default function UsersScreen() {
     // cancel any pending debounce on unmount so we don't update state after user navigates away
     useEffect(() => () => debouncedSetSearch.cancel(), [debouncedSetSearch]);
 
-    const queryKey = userKeys.list({ search: debouncedSearch });
+    const queryKey = userKeys.list({ search: debouncedSearch, sort, order });
 
     const usersQuery = useInfiniteQuery({
         queryKey,
         queryFn: ({ pageParam }) => makeRequest({
-            url: `/users?${buildQuery({ offset: pageParam, search: debouncedSearch })}`,
+            url: `/users?${buildQuery({ offset: pageParam, search: debouncedSearch, sort, order })}`,
             method: 'get',
             permissionKey: PERMISSIONS.USERS_VIEW,
         }),
@@ -153,13 +173,48 @@ export default function UsersScreen() {
         );
     };
 
+    const sortMenu = (
+        <Stack.Toolbar placement="right" buttonContainerColor={colors.headerButtonBackground} tintColor={colors.text}>
+            <Stack.Toolbar.Menu
+                icon={Platform.OS === 'ios' ? 'arrow.up.arrow.down' : sortIconSource}
+                accessibilityLabel={t('mobile.sort')}
+            >
+                <Stack.Toolbar.Menu inline>
+                    {USER_SORT_OPTIONS.map((option) => (
+                        <Stack.Toolbar.MenuAction
+                            key={option.sort}
+                            isOn={sort === option.sort}
+                            onPress={() => setSort(option.sort)}
+                        >
+                            {t(option.label)}
+                        </Stack.Toolbar.MenuAction>
+                    ))}
+                </Stack.Toolbar.Menu>
+                <Stack.Toolbar.Menu inline>
+                    <Stack.Toolbar.MenuAction isOn={order === 'asc'} onPress={() => setOrder('asc')}>
+                        {t('mobile.sort_ascending')}
+                    </Stack.Toolbar.MenuAction>
+                    <Stack.Toolbar.MenuAction isOn={order === 'desc'} onPress={() => setOrder('desc')}>
+                        {t('mobile.sort_descending')}
+                    </Stack.Toolbar.MenuAction>
+                </Stack.Toolbar.Menu>
+            </Stack.Toolbar.Menu>
+        </Stack.Toolbar>
+    );
+
     if (usersQuery.isPending) {
-        return <UserListSkeleton />;
+        return (
+            <>
+                {sortMenu}
+                <UserListSkeleton />
+            </>
+        );
     }
 
     if (data.length === 0 && !debouncedSearch) {
         return (
             <SafeAreaProvider style={styles.container}>
+                {sortMenu}
                 <EmptyState
                     icon="people-outline"
                     title={t('mobile.no_results')}
@@ -173,6 +228,7 @@ export default function UsersScreen() {
     if (data.length === 0) {
         return (
             <SafeAreaProvider style={styles.container}>
+                {sortMenu}
                 <EmptyState
                     title={t('table.no_matching_records')}
                     message={t('mobile.search_no_results_message')}
@@ -189,6 +245,7 @@ export default function UsersScreen() {
 
     return (
         <SafeAreaProvider style={styles.container}>
+            {sortMenu}
             <FlashList
                 onEndReached={loadMore}
                 onEndReachedThreshold={0.1}

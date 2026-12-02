@@ -112,7 +112,9 @@
     "last_login": "Last Login",
     "start_date": "Start Date",
     "end_date": "End Date",
-    "history": "History"
+    "history": "History",
+    "first_name": "First Name",
+    "last_name": "Last Name"
   },
   "admin": {
     "users": {
@@ -393,7 +395,10 @@
     "user_has_no_consumables_assigned": "No consumables currently assigned to user.",
     "user_consumables_unsupported": "This Snipe-IT server can't list a user's consumables.",
     "contact_your_administrator": "Please contact your administrator.",
-    "user_has_no_licenses_assigned": "No licenses currently assigned to user."
+    "user_has_no_licenses_assigned": "No licenses currently assigned to user.",
+    "sort": "Sort",
+    "sort_ascending": "Ascending",
+    "sort_descending": "Descending"
   },
   "account": {
     "general": {
