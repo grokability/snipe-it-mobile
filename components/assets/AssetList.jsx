@@ -7,8 +7,7 @@ import { makeRequest } from "@/helpers/axiosConfig";
 import { assetKeys } from "@/helpers/queryKeys";
 import { useRefreshOnFocus } from "@/hooks/useRefreshOnFocus";
 import {SafeAreaProvider, useSafeAreaInsets} from "react-native-safe-area-context";
-import {useFloatingButtonGroupStyle} from "@/components/ui/FloatingHeader";
-import { router, useLocalSearchParams, useNavigation } from "expo-router";
+import { router, Stack, useLocalSearchParams, useNavigation } from "expo-router";
 import { useColors } from "@/hooks/useThemeColors";
 import { Spacing, BorderRadius, Typography, FontWeight } from "@/constants/sizes";
 import { decode } from "html-entities";
@@ -21,6 +20,7 @@ import AssetFilterBottomSheet from "@/components/bottomSheets/AssetFilterBottomS
 import {AssetListSkeleton} from "@/components/ui/Skeleton";
 import {usePermission, useRedirectIfDenied} from "@/permissions/PermissionContext";
 import {PERMISSIONS} from "@/permissions/PermissionKeys";
+import { useIoniconImageSource } from "@/hooks/useIoniconImageSource";
 
 const EMPTY_FILTERS = {
     status: null,
@@ -36,8 +36,16 @@ const EMPTY_FILTERS = {
 
 const PAGE_SIZE = 25;
 
-const buildQuery = ({ offset = 0, search = '', filters = EMPTY_FILTERS, assignedUserId = null }) => {
-    let query = `limit=${PAGE_SIZE}&offset=${offset}&sort=created_at&order=asc`;
+const ASSET_SORT_OPTIONS = [
+    { sort: 'created_at', label: 'general.created_at' },
+    { sort: 'asset_tag', label: 'general.asset_tag' },
+    { sort: 'name', label: 'general.name' },
+    { sort: 'model', label: 'general.model' },
+    { sort: 'serial', label: 'general.serial' },
+];
+
+const buildQuery = ({ offset = 0, search = '', filters = EMPTY_FILTERS, assignedUserId = null, sort, order }) => {
+    let query = `limit=${PAGE_SIZE}&offset=${offset}&sort=${sort}&order=${order}`;
     if (search) query += `&search=${encodeURIComponent(search)}`;
     if (filters.status) query += `&status_id=${filters.status.id}`;
     if (filters.category) query += `&category_id=${filters.category.id}`;
@@ -64,7 +72,6 @@ export default function AssetList({ assignedUserId = null }) {
     const styles = useMemo(() => createStyles(colors), [colors]);
     const { t } = useTranslation();
     const navigation = useNavigation();
-    const floatingButtonGroupStyle = useFloatingButtonGroupStyle();
 
     useRedirectIfDenied(PERMISSIONS.ASSETS_VIEW);
     const { denied: createDenied } = usePermission(PERMISSIONS.ASSETS_CREATE);
@@ -101,6 +108,11 @@ export default function AssetList({ assignedUserId = null }) {
 
     const [filters, setFilters] = useState(EMPTY_FILTERS);
     const filterSheetRef = useRef(null);
+    const [sort, setSort] = useState('created_at');
+    const [order, setOrder] = useState('desc');
+    const filterIconSource = useIoniconImageSource('funnel-outline', colors.text);
+    const addIconSource = useIoniconImageSource('add', colors.text);
+    const sortIconSource = useIoniconImageSource('swap-vertical', colors.text);
 
     const activeFilterCount = useMemo(
         () => Object.values(filters).filter(Boolean).length,
@@ -114,25 +126,6 @@ export default function AssetList({ assignedUserId = null }) {
 
     useLayoutEffect(() => {
         navigation.setOptions({
-            headerRight: () => (
-                <View style={[styles.headerButtonGroup, {marginRight: 8}, floatingButtonGroupStyle]}>
-                    <Pressable onPress={() => filterSheetRef.current?.present()} hitSlop={4}>
-                        <View style={{ width: 26, height: 26 }}>
-                            <Ionicons name="funnel-outline" size={22} color={colors.text} style={{ position: 'absolute', bottom: 0, left: 0 }} />
-                            {activeFilterCount > 0 && (
-                                <View style={[styles.filterBadge, { top: 0, right: 0 }]}>
-                                    <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
-                                </View>
-                            )}
-                        </View>
-                    </Pressable>
-                    {!createDenied && !assignedUserId && (
-                        <Pressable onPress={() => router.push('/assets/create')} hitSlop={4}>
-                            <Ionicons name="add" size={26} color={colors.text} />
-                        </Pressable>
-                    )}
-                </View>
-            ),
             headerSearchBarOptions: {
                 ref: attachSearchBar,
                 autoFocus: Boolean(searchParam),
@@ -154,7 +147,7 @@ export default function AssetList({ assignedUserId = null }) {
                 },
             },
         });
-    }, [navigation, colors.text, colors.primary, t, debouncedSetSearch, activeFilterCount, styles, createDenied, assignedUserId, attachSearchBar, fillSearchBarFromParam, floatingButtonGroupStyle]);
+    }, [navigation, colors.primary, t, debouncedSetSearch, attachSearchBar, fillSearchBarFromParam]);
 
     useEffect(() => {
         if (!searchParam) {
@@ -173,12 +166,12 @@ export default function AssetList({ assignedUserId = null }) {
     // cancel any pending debounce on unmount so we don't update state after user navigates away
     useEffect(() => () => debouncedSetSearch.cancel(), [debouncedSetSearch]);
 
-    const queryKey = assetKeys.list({ search: debouncedSearch, filters, assignedUserId });
+    const queryKey = assetKeys.list({ search: debouncedSearch, filters, assignedUserId, sort, order });
 
     const assetsQuery = useInfiniteQuery({
         queryKey,
         queryFn: ({ pageParam }) => makeRequest({
-            url: `/hardware?${buildQuery({ offset: pageParam, search: debouncedSearch, filters, assignedUserId })}`,
+            url: `/hardware?${buildQuery({ offset: pageParam, search: debouncedSearch, filters, assignedUserId, sort, order })}`,
             method: 'get',
             permissionKey: PERMISSIONS.ASSETS_VIEW,
         }),
@@ -290,13 +283,59 @@ export default function AssetList({ assignedUserId = null }) {
         );
     };
 
+    const headerToolbar = (
+        <Stack.Toolbar placement="right" buttonContainerColor={colors.headerButtonBackground} tintColor={colors.text}>
+            <Stack.Toolbar.Button
+                icon={Platform.OS === 'ios' ? 'line.3.horizontal.decrease' : filterIconSource}
+                onPress={() => filterSheetRef.current?.present()}
+            >
+                {activeFilterCount > 0 && <Stack.Toolbar.Badge>{String(activeFilterCount)}</Stack.Toolbar.Badge>}
+            </Stack.Toolbar.Button>
+            <Stack.Toolbar.Menu
+                icon={Platform.OS === 'ios' ? 'arrow.up.arrow.down' : sortIconSource}
+                accessibilityLabel={t('mobile.sort')}
+            >
+                <Stack.Toolbar.Menu inline>
+                    {ASSET_SORT_OPTIONS.map((option) => (
+                        <Stack.Toolbar.MenuAction
+                            key={option.sort}
+                            isOn={sort === option.sort}
+                            onPress={() => setSort(option.sort)}
+                        >
+                            {t(option.label)}
+                        </Stack.Toolbar.MenuAction>
+                    ))}
+                </Stack.Toolbar.Menu>
+                <Stack.Toolbar.Menu inline>
+                    <Stack.Toolbar.MenuAction isOn={order === 'asc'} onPress={() => setOrder('asc')}>
+                        {t('mobile.sort_ascending')}
+                    </Stack.Toolbar.MenuAction>
+                    <Stack.Toolbar.MenuAction isOn={order === 'desc'} onPress={() => setOrder('desc')}>
+                        {t('mobile.sort_descending')}
+                    </Stack.Toolbar.MenuAction>
+                </Stack.Toolbar.Menu>
+            </Stack.Toolbar.Menu>
+            <Stack.Toolbar.Button
+                hidden={createDenied || Boolean(assignedUserId)}
+                icon={Platform.OS === 'ios' ? 'plus' : addIconSource}
+                onPress={() => router.push('/assets/create')}
+            />
+        </Stack.Toolbar>
+    );
+
     if (assetsQuery.isPending) {
-        return <AssetListSkeleton />;
+        return (
+            <>
+                {headerToolbar}
+                <AssetListSkeleton />
+            </>
+        );
     }
 
     if (data.length === 0 && !debouncedSearch && activeFilterCount === 0) {
         return (
             <SafeAreaProvider style={styles.container}>
+                {headerToolbar}
                 <EmptyState
                     icon="file-tray-outline"
                     title={assignedUserId ? t('admin.users.message.user_has_no_assets_assigned') : t('mobile.no_results')}
@@ -310,6 +349,7 @@ export default function AssetList({ assignedUserId = null }) {
     if (data.length === 0 && debouncedSearch) {
         return (
             <SafeAreaProvider style={styles.container}>
+                {headerToolbar}
                 <EmptyState
                     title={t('mobile.search_no_results')}
                     message={t('mobile.search_no_results_message')}
@@ -332,6 +372,7 @@ export default function AssetList({ assignedUserId = null }) {
     if (data.length === 0 && activeFilterCount > 0) {
         return (
             <SafeAreaProvider style={styles.container}>
+                {headerToolbar}
                 <EmptyState
                     icon="funnel-outline"
                     title={t('mobile.filter_no_results')}
@@ -350,6 +391,7 @@ export default function AssetList({ assignedUserId = null }) {
 
     return (
         <SafeAreaProvider style={styles.container}>
+            {headerToolbar}
             <FlashList
                 onEndReached={loadMore}
                 onEndReachedThreshold={0.1}

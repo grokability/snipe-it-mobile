@@ -19,6 +19,7 @@ import UserBadge from "@/components/users/UserBadge";
 import { UserListSkeleton } from "@/components/ui/Skeleton";
 import { useRedirectIfDenied } from "@/permissions/PermissionContext";
 import { PERMISSIONS } from "@/permissions/PermissionKeys";
+import { useIoniconImageSource } from "@/hooks/useIoniconImageSource";
 
 const PAGE_SIZE = 25;
 const AVATAR_SIZE = 64;
@@ -53,17 +54,7 @@ export default function UsersScreen() {
     const searchBarRef = useRef(null);
     const [sort, setSort] = useState('first_name');
     const [order, setOrder] = useState('asc');
-    const [sortIconSource, setSortIconSource] = useState(null);
-
-    useEffect(() => {
-        if (Platform.OS !== 'android') {
-            return;
-        }
-
-        Ionicons.getImageSource('swap-vertical', 24, colors.text).then((imageSource) => {
-            setSortIconSource(imageSource);
-        });
-    }, [colors.text]);
+    const sortIconSource = useIoniconImageSource('swap-vertical', colors.text);
 
     const debouncedSetSearch = useMemo(
         () => debounce((value) => setDebouncedSearch(value), 300),
