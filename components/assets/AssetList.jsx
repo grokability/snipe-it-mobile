@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import { Ionicons } from '@expo/vector-icons';
 import EmptyState from "@/components/ui/EmptyState";
 import FilterChip from "@/components/ui/FilterChip";
+import ListCountCaption from "@/components/ui/ListCountCaption";
 import AssetFilterBottomSheet from "@/components/bottomSheets/AssetFilterBottomSheet";
 import {AssetListSkeleton} from "@/components/ui/Skeleton";
 import {usePermission, useRedirectIfDenied} from "@/permissions/PermissionContext";
@@ -222,6 +223,13 @@ export default function AssetList({ assignedUserId = null }) {
         );
     }, [filters, activeFilterCount, removeFilter, styles.chipRow, t]);
 
+    const listHeader = (
+        <>
+            {FilterChipRow}
+            <ListCountCaption label={t('general.countable.assets', { count: assetsQuery.data?.pages[0].total })} />
+        </>
+    );
+
     const Item = ({ id, asset_tag, name, serial, image, checkedOut, status, deleted }) => {
         const [isImageLoading, setIsImageLoading] = useState(true);
 
@@ -374,7 +382,7 @@ export default function AssetList({ assignedUserId = null }) {
                 }}
                 style={styles.flatlist}
                 data={data}
-                ListHeaderComponent={FilterChipRow}
+                ListHeaderComponent={listHeader}
                 renderItem={({ item }) => <Item
                     id={item.id}
                     asset_tag={item.asset_tag}
@@ -503,31 +511,6 @@ const createStyles = (colors) => StyleSheet.create({
     serialText: {
         fontSize: Typography.caption,
         color: colors.textSecondary,
-    },
-    headerButtonGroup: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: Spacing.lg,
-        borderRadius: BorderRadius.lg,
-        paddingVertical: Spacing.sm,
-        paddingHorizontal: Spacing.md,
-    },
-    filterBadge: {
-        position: 'absolute',
-        top: -4,
-        right: -4,
-        minWidth: 14,
-        height: 14,
-        borderRadius: 7,
-        backgroundColor: colors.primary,
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 2,
-    },
-    filterBadgeText: {
-        fontSize: 9,
-        color: '#ffffff',
-        fontWeight: FontWeight.bold,
     },
     chipRow: {
         flexDirection: 'row',
