@@ -15,6 +15,7 @@ import { FlashList } from "@shopify/flash-list";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from '@expo/vector-icons';
 import EmptyState from "@/components/ui/EmptyState";
+import ListCountCaption from "@/components/ui/ListCountCaption";
 import UserBadge from "@/components/users/UserBadge";
 import { UserListSkeleton } from "@/components/ui/Skeleton";
 import { useRedirectIfDenied } from "@/permissions/PermissionContext";
@@ -219,6 +220,7 @@ export default function UsersScreen() {
                 }}
                 style={styles.flatlist}
                 data={data}
+                ListHeaderComponent={<ListCountCaption label={t('general.countable.users', { count: usersQuery.data.pages[0].total })} />}
                 renderItem={({ item }) => <Item user={item} />}
                 keyExtractor={item => item.id}
                 refreshControl={<RefreshControl refreshing={isManualRefreshing} onRefresh={onManualRefresh} />}
