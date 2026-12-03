@@ -20,16 +20,10 @@ import { UserListSkeleton } from "@/components/ui/Skeleton";
 import { useRedirectIfDenied } from "@/permissions/PermissionContext";
 import { PERMISSIONS } from "@/permissions/PermissionKeys";
 import { useIoniconImageSource } from "@/hooks/useIoniconImageSource";
+import { useListSort } from "@/hooks/useListSort";
 
 const PAGE_SIZE = 25;
 const AVATAR_SIZE = 64;
-
-const USER_SORT_OPTIONS = [
-    { sort: 'first_name', label: 'general.first_name' },
-    { sort: 'last_name', label: 'general.last_name' },
-    { sort: 'username', label: 'general.username' },
-    { sort: 'created_at', label: 'general.created_at' },
-];
 
 const buildQuery = ({ offset = 0, search = '', sort, order }) => {
     let query = `limit=${PAGE_SIZE}&offset=${offset}&sort=${sort}&order=${order}`;
@@ -52,8 +46,7 @@ export default function UsersScreen() {
 
     const [debouncedSearch, setDebouncedSearch] = useState('');
     const searchBarRef = useRef(null);
-    const [sort, setSort] = useState('first_name');
-    const [order, setOrder] = useState('asc');
+    const { options: sortOptions, sort, order, setSort, setOrder, isListSortLoaded } = useListSort('users');
     const sortIconSource = useIoniconImageSource('swap-vertical', colors.text);
 
     const debouncedSetSearch = useMemo(
@@ -97,6 +90,7 @@ export default function UsersScreen() {
             lastPage?.rows?.length === PAGE_SIZE ? allPages.length * PAGE_SIZE : undefined
         ),
         placeholderData: keepPreviousData,
+        enabled: isListSortLoaded,
     });
 
     useRefreshOnFocus(queryKey);
@@ -171,7 +165,7 @@ export default function UsersScreen() {
                 accessibilityLabel={t('mobile.sort')}
             >
                 <Stack.Toolbar.Menu inline>
-                    {USER_SORT_OPTIONS.map((option) => (
+                    {sortOptions.map((option) => (
                         <Stack.Toolbar.MenuAction
                             key={option.sort}
                             isOn={sort === option.sort}

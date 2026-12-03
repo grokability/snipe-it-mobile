@@ -49,6 +49,12 @@ export const userKeys = {
     items: (id, itemType) => [...userKeys.detail(id), itemType],
 };
 
+// The sort and order saved for each list in AsyncStorage
+export const listSortKeys = {
+    all: ['listSorts'],
+    detail: (listName) => [...listSortKeys.all, listName],
+};
+
 // What a scanned code resolves to. The symbology is part of the key because a 1D barcode and a
 // 2D code holding the same text are looked up differently.
 export const scanKeys = {

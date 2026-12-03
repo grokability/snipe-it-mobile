@@ -21,6 +21,7 @@ import {AssetListSkeleton} from "@/components/ui/Skeleton";
 import {usePermission, useRedirectIfDenied} from "@/permissions/PermissionContext";
 import {PERMISSIONS} from "@/permissions/PermissionKeys";
 import { useIoniconImageSource } from "@/hooks/useIoniconImageSource";
+import { useListSort } from "@/hooks/useListSort";
 
 const EMPTY_FILTERS = {
     status: null,
@@ -35,14 +36,6 @@ const EMPTY_FILTERS = {
 };
 
 const PAGE_SIZE = 25;
-
-const ASSET_SORT_OPTIONS = [
-    { sort: 'created_at', label: 'general.created_at' },
-    { sort: 'asset_tag', label: 'general.asset_tag' },
-    { sort: 'name', label: 'general.name' },
-    { sort: 'model', label: 'general.model' },
-    { sort: 'serial', label: 'general.serial' },
-];
 
 const buildQuery = ({ offset = 0, search = '', filters = EMPTY_FILTERS, assignedUserId = null, sort, order }) => {
     let query = `limit=${PAGE_SIZE}&offset=${offset}&sort=${sort}&order=${order}`;
@@ -108,8 +101,7 @@ export default function AssetList({ assignedUserId = null }) {
 
     const [filters, setFilters] = useState(EMPTY_FILTERS);
     const filterSheetRef = useRef(null);
-    const [sort, setSort] = useState('created_at');
-    const [order, setOrder] = useState('desc');
+    const { options: sortOptions, sort, order, setSort, setOrder, isListSortLoaded } = useListSort('assets');
     const filterIconSource = useIoniconImageSource('funnel-outline', colors.text);
     const addIconSource = useIoniconImageSource('add', colors.text);
     const sortIconSource = useIoniconImageSource('swap-vertical', colors.text);
@@ -180,6 +172,7 @@ export default function AssetList({ assignedUserId = null }) {
             lastPage?.rows?.length === PAGE_SIZE ? allPages.length * PAGE_SIZE : undefined
         ),
         placeholderData: keepPreviousData,
+        enabled: isListSortLoaded,
     });
 
     useRefreshOnFocus(queryKey);
@@ -296,7 +289,7 @@ export default function AssetList({ assignedUserId = null }) {
                 accessibilityLabel={t('mobile.sort')}
             >
                 <Stack.Toolbar.Menu inline>
-                    {ASSET_SORT_OPTIONS.map((option) => (
+                    {sortOptions.map((option) => (
                         <Stack.Toolbar.MenuAction
                             key={option.sort}
                             isOn={sort === option.sort}
