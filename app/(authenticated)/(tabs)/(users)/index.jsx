@@ -19,8 +19,8 @@ import UserBadge from "@/components/users/UserBadge";
 import { UserListSkeleton } from "@/components/ui/Skeleton";
 import { useRedirectIfDenied } from "@/permissions/PermissionContext";
 import { PERMISSIONS } from "@/permissions/PermissionKeys";
-import { useIoniconImageSource } from "@/hooks/useIoniconImageSource";
 import { useListSort } from "@/hooks/useListSort";
+import { useSortMenu } from "@/hooks/useSortMenu";
 
 const PAGE_SIZE = 25;
 const AVATAR_SIZE = 64;
@@ -46,8 +46,9 @@ export default function UsersScreen() {
 
     const [debouncedSearch, setDebouncedSearch] = useState('');
     const searchBarRef = useRef(null);
-    const { options: sortOptions, sort, order, setSort, setOrder, isListSortLoaded } = useListSort('users');
-    const sortIconSource = useIoniconImageSource('swap-vertical', colors.text);
+    const listSort = useListSort('users');
+    const { sort, order, isListSortLoaded } = listSort;
+    const sortMenu = useSortMenu(listSort);
 
     const debouncedSetSearch = useMemo(
         () => debounce((value) => setDebouncedSearch(value), 300),
@@ -158,39 +159,16 @@ export default function UsersScreen() {
         );
     };
 
-    const sortMenu = (
+    const headerToolbar = (
         <Stack.Toolbar placement="right" buttonContainerColor={colors.headerButtonBackground} tintColor={colors.text}>
-            <Stack.Toolbar.Menu
-                icon={Platform.OS === 'ios' ? 'arrow.up.arrow.down' : sortIconSource}
-                accessibilityLabel={t('mobile.sort')}
-            >
-                <Stack.Toolbar.Menu inline>
-                    {sortOptions.map((option) => (
-                        <Stack.Toolbar.MenuAction
-                            key={option.sort}
-                            isOn={sort === option.sort}
-                            onPress={() => setSort(option.sort)}
-                        >
-                            {t(option.label)}
-                        </Stack.Toolbar.MenuAction>
-                    ))}
-                </Stack.Toolbar.Menu>
-                <Stack.Toolbar.Menu inline>
-                    <Stack.Toolbar.MenuAction isOn={order === 'asc'} onPress={() => setOrder('asc')}>
-                        {t('mobile.sort_ascending')}
-                    </Stack.Toolbar.MenuAction>
-                    <Stack.Toolbar.MenuAction isOn={order === 'desc'} onPress={() => setOrder('desc')}>
-                        {t('mobile.sort_descending')}
-                    </Stack.Toolbar.MenuAction>
-                </Stack.Toolbar.Menu>
-            </Stack.Toolbar.Menu>
+            {sortMenu}
         </Stack.Toolbar>
     );
 
     if (usersQuery.isPending) {
         return (
             <>
-                {sortMenu}
+                {headerToolbar}
                 <UserListSkeleton />
             </>
         );
@@ -199,7 +177,7 @@ export default function UsersScreen() {
     if (data.length === 0 && !debouncedSearch) {
         return (
             <SafeAreaProvider style={styles.container}>
-                {sortMenu}
+                {headerToolbar}
                 <EmptyState
                     icon="people-outline"
                     title={t('mobile.no_results')}
@@ -213,7 +191,7 @@ export default function UsersScreen() {
     if (data.length === 0) {
         return (
             <SafeAreaProvider style={styles.container}>
-                {sortMenu}
+                {headerToolbar}
                 <EmptyState
                     title={t('table.no_matching_records')}
                     message={t('mobile.search_no_results_message')}
@@ -230,7 +208,7 @@ export default function UsersScreen() {
 
     return (
         <SafeAreaProvider style={styles.container}>
-            {sortMenu}
+            {headerToolbar}
             <FlashList
                 onEndReached={loadMore}
                 onEndReachedThreshold={0.1}

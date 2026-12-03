@@ -93,8 +93,18 @@
     "only_deleted": "Only Deleted Assets",
     "login_disabled": "Login Disabled",
     "countable": {
+      "accessories_one": "{{count}} Accessory",
+      "accessories_other": "{{count}} Accessories",
       "assets_one": "{{count}} Asset",
-      "assets_other": "{{count}} Assets"
+      "assets_other": "{{count}} Assets",
+      "licenses_one": "{{count}} License",
+      "licenses_other": "{{count}} Licenses",
+      "consumables_one": "{{count}} Consumable",
+      "consumables_other": "{{count}} Consumables",
+      "components_one": "{{count}} Component",
+      "components_other": "{{count}} Components",
+      "users_one": "{{count}} User",
+      "users_other": "{{count}} Users"
     },
     "superuser": "Superuser",
     "admin_user": "Admin User",

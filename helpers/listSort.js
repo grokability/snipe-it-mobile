@@ -1,3 +1,8 @@
+export const SORT_ORDERS = [
+    { order: 'asc', label: 'mobile.sort_ascending' },
+    { order: 'desc', label: 'mobile.sort_descending' },
+];
+
 export const LIST_SORTS = {
     assets: {
         options: [

@@ -22,6 +22,7 @@ import {usePermission, useRedirectIfDenied} from "@/permissions/PermissionContex
 import {PERMISSIONS} from "@/permissions/PermissionKeys";
 import { useIoniconImageSource } from "@/hooks/useIoniconImageSource";
 import { useListSort } from "@/hooks/useListSort";
+import { useSortMenu } from "@/hooks/useSortMenu";
 
 const EMPTY_FILTERS = {
     status: null,
@@ -101,10 +102,11 @@ export default function AssetList({ assignedUserId = null }) {
 
     const [filters, setFilters] = useState(EMPTY_FILTERS);
     const filterSheetRef = useRef(null);
-    const { options: sortOptions, sort, order, setSort, setOrder, isListSortLoaded } = useListSort('assets');
+    const listSort = useListSort('assets');
+    const { sort, order, isListSortLoaded } = listSort;
+    const sortMenu = useSortMenu(listSort);
     const filterIconSource = useIoniconImageSource('funnel-outline', colors.text);
     const addIconSource = useIoniconImageSource('add', colors.text);
-    const sortIconSource = useIoniconImageSource('swap-vertical', colors.text);
 
     const activeFilterCount = useMemo(
         () => Object.values(filters).filter(Boolean).length,
@@ -284,30 +286,7 @@ export default function AssetList({ assignedUserId = null }) {
             >
                 {activeFilterCount > 0 && <Stack.Toolbar.Badge>{String(activeFilterCount)}</Stack.Toolbar.Badge>}
             </Stack.Toolbar.Button>
-            <Stack.Toolbar.Menu
-                icon={Platform.OS === 'ios' ? 'arrow.up.arrow.down' : sortIconSource}
-                accessibilityLabel={t('mobile.sort')}
-            >
-                <Stack.Toolbar.Menu inline>
-                    {sortOptions.map((option) => (
-                        <Stack.Toolbar.MenuAction
-                            key={option.sort}
-                            isOn={sort === option.sort}
-                            onPress={() => setSort(option.sort)}
-                        >
-                            {t(option.label)}
-                        </Stack.Toolbar.MenuAction>
-                    ))}
-                </Stack.Toolbar.Menu>
-                <Stack.Toolbar.Menu inline>
-                    <Stack.Toolbar.MenuAction isOn={order === 'asc'} onPress={() => setOrder('asc')}>
-                        {t('mobile.sort_ascending')}
-                    </Stack.Toolbar.MenuAction>
-                    <Stack.Toolbar.MenuAction isOn={order === 'desc'} onPress={() => setOrder('desc')}>
-                        {t('mobile.sort_descending')}
-                    </Stack.Toolbar.MenuAction>
-                </Stack.Toolbar.Menu>
-            </Stack.Toolbar.Menu>
+            {sortMenu}
             <Stack.Toolbar.Button
                 hidden={createDenied || Boolean(assignedUserId)}
                 icon={Platform.OS === 'ios' ? 'plus' : addIconSource}

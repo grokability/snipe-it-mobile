@@ -1,9 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LIST_SORTS } from '@/helpers/listSort';
+import { LIST_SORTS, SORT_ORDERS } from '@/helpers/listSort';
 import { listSortKeys } from '@/helpers/queryKeys';
-
-const SORT_ORDERS = ['asc', 'desc'];
 
 const getStorageKey = (listName) => `list_sort_${listName}`;
 
@@ -22,7 +20,7 @@ const readSavedListSort = async (listName) => {
     }
 
     const isKnownSort = LIST_SORTS[listName].options.some((option) => option.sort === savedListSort?.sort);
-    const isKnownOrder = SORT_ORDERS.includes(savedListSort?.order);
+    const isKnownOrder = SORT_ORDERS.some((sortOrder) => sortOrder.order === savedListSort?.order);
 
     if (!isKnownSort || !isKnownOrder) {
         return getDefaultListSort(listName);
