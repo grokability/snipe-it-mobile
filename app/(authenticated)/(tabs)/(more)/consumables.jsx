@@ -1,6 +1,6 @@
 import {View, Text, StyleSheet, RefreshControl, Pressable, Platform} from 'react-native';
-import {useContext, useState, useMemo} from "react";
-import {useQuery} from '@tanstack/react-query';
+import {useContext, useState, useMemo, useCallback} from "react";
+import {useInfiniteQuery, keepPreviousData} from '@tanstack/react-query';
 import {AuthContext} from "@/context/AuthProvider";
 import {makeRequest} from "@/helpers/axiosConfig";
 import {consumableKeys} from "@/helpers/queryKeys";
@@ -8,7 +8,7 @@ import {useRefreshOnFocus} from "@/hooks/useRefreshOnFocus";
 import {PERMISSIONS} from "@/permissions/PermissionKeys";
 import {useRedirectIfDenied} from "@/permissions/PermissionContext";
 import {SafeAreaProvider, useSafeAreaInsets} from "react-native-safe-area-context";
-import {router} from "expo-router";
+import {router, Stack} from "expo-router";
 import {useColors} from "@/hooks/useThemeColors";
 import {Spacing, BorderRadius, Typography, FontWeight} from "@/constants/sizes";
 import {FlashList} from "@shopify/flash-list";
@@ -17,6 +17,11 @@ import {useTranslation} from "react-i18next";
 import {Image} from "react-native";
 import {Ionicons} from "@expo/vector-icons";
 import EmptyState from "@/components/ui/EmptyState";
+import ListCountCaption from "@/components/ui/ListCountCaption";
+import {useListSort} from "@/hooks/useListSort";
+import {useSortMenu} from "@/hooks/useSortMenu";
+
+const PAGE_SIZE = 25;
 
 export default function ConsumablesScreen() {
     const colors = useColors();
@@ -26,15 +31,24 @@ export default function ConsumablesScreen() {
 
     const { user } = useContext(AuthContext);
     useRedirectIfDenied(PERMISSIONS.CONSUMABLES_VIEW);
-    const queryKey = consumableKeys.list({});
+    const listSort = useListSort('consumables');
+    const { sort, order, isListSortLoaded } = listSort;
+    const sortMenu = useSortMenu(listSort);
+    const queryKey = consumableKeys.list({ sort, order });
 
-    const consumablesQuery = useQuery({
+    const consumablesQuery = useInfiniteQuery({
         queryKey,
-        queryFn: () => makeRequest({
+        queryFn: ({ pageParam }) => makeRequest({
             method: 'get',
-            url: '/consumables',
+            url: `/consumables?limit=${PAGE_SIZE}&offset=${pageParam}&sort=${sort}&order=${order}`,
             permissionKey: PERMISSIONS.CONSUMABLES_VIEW,
         }),
+        initialPageParam: 0,
+        getNextPageParam: (lastPage, allPages) => (
+            lastPage?.rows?.length === PAGE_SIZE ? allPages.length * PAGE_SIZE : undefined
+        ),
+        placeholderData: keepPreviousData,
+        enabled: isListSortLoaded,
     });
 
     useRefreshOnFocus(queryKey);
@@ -46,7 +60,16 @@ export default function ConsumablesScreen() {
         setIsManualRefreshing(false);
     };
 
-    const consumables = consumablesQuery.data?.rows ?? [];
+    const consumables = useMemo(
+        () => consumablesQuery.data?.pages.flatMap((page) => page.rows ?? []) ?? [],
+        [consumablesQuery.data]
+    );
+
+    const loadMore = useCallback(() => {
+        if (consumablesQuery.hasNextPage && !consumablesQuery.isFetchingNextPage) {
+            consumablesQuery.fetchNextPage();
+        }
+    }, [consumablesQuery]);
 
     const Item = ({id, image, name, category, manufacturer, qty, remaining}) => {
         const available = remaining > 0;
@@ -88,9 +111,20 @@ export default function ConsumablesScreen() {
         );
     };
 
+    const headerToolbar = (
+        <Stack.Toolbar placement="right" buttonContainerColor={colors.headerButtonBackground} tintColor={colors.text}>
+            {sortMenu}
+        </Stack.Toolbar>
+    );
+
+    const countCaption = consumablesQuery.data
+        ? <ListCountCaption label={t('general.countable.consumables', { count: consumablesQuery.data.pages[0].total })} />
+        : null;
+
     if (!consumablesQuery.isPending && consumables.length === 0) {
         return (
             <SafeAreaProvider style={styles.container}>
+                {headerToolbar}
                 <EmptyState
                     icon="file-tray-outline"
                     title={t('mobile.no_results')}
@@ -103,7 +137,10 @@ export default function ConsumablesScreen() {
 
     return (
         <SafeAreaProvider style={styles.container}>
+            {headerToolbar}
             <FlashList
+                onEndReached={loadMore}
+                onEndReachedThreshold={0.1}
                 contentInsetAdjustmentBehavior="automatic"
                 contentContainerStyle={{
                     paddingTop: Platform.OS === 'android' ? insets.top + 56 : 0,
@@ -111,6 +148,7 @@ export default function ConsumablesScreen() {
                 }}
                 style={styles.flatlist}
                 data={consumables}
+                ListHeaderComponent={countCaption}
                 estimatedItemSize={120}
                 renderItem={({item}) => <Item
                     id={item.id}
