@@ -141,6 +141,7 @@ export default function ConsumablesScreen() {
             <FlashList
                 onEndReached={loadMore}
                 onEndReachedThreshold={0.1}
+                maintainVisibleContentPosition={{ disabled: true }}
                 contentInsetAdjustmentBehavior="automatic"
                 contentContainerStyle={{
                     paddingTop: Platform.OS === 'android' ? insets.top + 56 : 0,
