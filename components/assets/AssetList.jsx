@@ -292,7 +292,11 @@ export default function AssetList({ assignedUserId = null }) {
                 icon={Platform.OS === 'ios' ? 'line.3.horizontal.decrease' : filterIconSource}
                 onPress={() => filterSheetRef.current?.present()}
             >
-                {activeFilterCount > 0 && <Stack.Toolbar.Badge>{String(activeFilterCount)}</Stack.Toolbar.Badge>}
+                {activeFilterCount > 0 && (
+                    <Stack.Toolbar.Badge style={{ backgroundColor: colors.primary, color: colors.background }}>
+                        {String(activeFilterCount)}
+                    </Stack.Toolbar.Badge>
+                )}
             </Stack.Toolbar.Button>
             {sortMenu}
             <Stack.Toolbar.Button
