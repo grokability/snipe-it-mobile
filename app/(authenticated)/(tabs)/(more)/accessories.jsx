@@ -51,6 +51,8 @@ export default function AccessoriesScreen() {
         enabled: isListSortLoaded,
     });
 
+    const isUpdating = accessoriesQuery.isPlaceholderData;
+
     useRefreshOnFocus(queryKey);
 
     const [isManualRefreshing, setIsManualRefreshing] = useState(false);
@@ -118,7 +120,7 @@ export default function AccessoriesScreen() {
     );
 
     const countCaption = accessoriesQuery.data
-        ? <ListCountCaption label={t('general.countable.accessories', { count: accessoriesQuery.data.pages[0].total })} />
+        ? <ListCountCaption label={t('general.countable.accessories', { count: accessoriesQuery.data.pages[0].total })} isUpdating={isUpdating} />
         : null;
 
     if (!accessoriesQuery.isPending && accessories.length === 0) {
@@ -151,15 +153,20 @@ export default function AccessoriesScreen() {
                 data={accessories}
                 ListHeaderComponent={countCaption}
                 estimatedItemSize={120}
-                renderItem={({item}) => <Item
-                    id={item.id}
-                    image={item.image}
-                    name={item.name}
-                    category={item.category}
-                    manufacturer={item.manufacturer}
-                    qty={item.qty}
-                    remaining_qty={item.remaining_qty}
-                />}
+                extraData={isUpdating}
+                renderItem={({item}) => (
+                    <View style={isUpdating && styles.updatingRow}>
+                        <Item
+                            id={item.id}
+                            image={item.image}
+                            name={item.name}
+                            category={item.category}
+                            manufacturer={item.manufacturer}
+                            qty={item.qty}
+                            remaining_qty={item.remaining_qty}
+                        />
+                    </View>
+                )}
                 keyExtractor={item => item.id}
                 refreshControl={<RefreshControl refreshing={isManualRefreshing} onRefresh={onManualRefresh} />}
             />
@@ -168,6 +175,9 @@ export default function AccessoriesScreen() {
 }
 
 const createStyles = (colors) => StyleSheet.create({
+    updatingRow: {
+        opacity: 0.5,
+    },
     container: {
         flex: 1,
         backgroundColor: colors.background,

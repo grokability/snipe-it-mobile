@@ -95,6 +95,8 @@ export default function UsersScreen() {
         enabled: isListSortLoaded,
     });
 
+    const isUpdating = usersQuery.isPlaceholderData;
+
     useRefreshOnFocus(queryKey);
 
     const [isManualRefreshing, setIsManualRefreshing] = useState(false);
@@ -221,8 +223,13 @@ export default function UsersScreen() {
                 }}
                 style={styles.flatlist}
                 data={data}
-                ListHeaderComponent={<ListCountCaption label={t('general.countable.users', { count: usersQuery.data.pages[0].total })} />}
-                renderItem={({ item }) => <Item user={item} />}
+                ListHeaderComponent={<ListCountCaption label={t('general.countable.users', { count: usersQuery.data.pages[0].total })} isUpdating={isUpdating} />}
+                extraData={isUpdating}
+                renderItem={({ item }) => (
+                    <View style={isUpdating && styles.updatingRow}>
+                        <Item user={item} />
+                    </View>
+                )}
                 keyExtractor={item => item.id}
                 refreshControl={<RefreshControl refreshing={isManualRefreshing} onRefresh={onManualRefresh} />}
             />
@@ -231,6 +238,9 @@ export default function UsersScreen() {
 }
 
 const createStyles = (colors) => StyleSheet.create({
+    updatingRow: {
+        opacity: 0.5,
+    },
     container: {
         flex: 1,
         backgroundColor: colors.background,

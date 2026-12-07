@@ -48,6 +48,8 @@ export default function ComponentsScreen() {
         enabled: isListSortLoaded,
     });
 
+    const isUpdating = componentsQuery.isPlaceholderData;
+
     useRefreshOnFocus(queryKey);
 
     const [isManualRefreshing, setIsManualRefreshing] = useState(false);
@@ -109,7 +111,7 @@ export default function ComponentsScreen() {
     );
 
     const countCaption = componentsQuery.data
-        ? <ListCountCaption label={t('general.countable.components', { count: componentsQuery.data.pages[0].total })} />
+        ? <ListCountCaption label={t('general.countable.components', { count: componentsQuery.data.pages[0].total })} isUpdating={isUpdating} />
         : null;
 
     if (!componentsQuery.isPending && components.length === 0) {
@@ -142,14 +144,19 @@ export default function ComponentsScreen() {
                 data={components}
                 ListHeaderComponent={countCaption}
                 estimatedItemSize={120}
-                renderItem={({item}) => <Item
-                    image={item.image}
-                    name={item.name}
-                    category={item.category}
-                    manufacturer={item.manufacturer}
-                    qty={item.qty}
-                    remaining={item.remaining}
-                />}
+                extraData={isUpdating}
+                renderItem={({item}) => (
+                    <View style={isUpdating && styles.updatingRow}>
+                        <Item
+                            image={item.image}
+                            name={item.name}
+                            category={item.category}
+                            manufacturer={item.manufacturer}
+                            qty={item.qty}
+                            remaining={item.remaining}
+                        />
+                    </View>
+                )}
                 keyExtractor={item => item.id}
                 refreshControl={<RefreshControl refreshing={isManualRefreshing} onRefresh={onManualRefresh} />}
             />
@@ -158,6 +165,9 @@ export default function ComponentsScreen() {
 }
 
 const createStyles = (colors) => StyleSheet.create({
+    updatingRow: {
+        opacity: 0.5,
+    },
     container: {
         flex: 1,
         backgroundColor: colors.background,

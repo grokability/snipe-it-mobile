@@ -48,6 +48,8 @@ export default function LicensesScreen() {
         enabled: isListSortLoaded,
     });
 
+    const isUpdating = licensesQuery.isPlaceholderData;
+
     useRefreshOnFocus(queryKey);
 
     const [isManualRefreshing, setIsManualRefreshing] = useState(false);
@@ -106,7 +108,7 @@ export default function LicensesScreen() {
     );
 
     const countCaption = licensesQuery.data
-        ? <ListCountCaption label={t('general.countable.licenses', { count: licensesQuery.data.pages[0].total })} />
+        ? <ListCountCaption label={t('general.countable.licenses', { count: licensesQuery.data.pages[0].total })} isUpdating={isUpdating} />
         : null;
 
     if (!licensesQuery.isPending && licenses.length === 0) {
@@ -139,13 +141,18 @@ export default function LicensesScreen() {
                 data={licenses}
                 ListHeaderComponent={countCaption}
                 estimatedItemSize={120}
-                renderItem={({item}) => <Item
-                    name={item.name}
-                    category={item.category}
-                    manufacturer={item.manufacturer}
-                    seats={item.seats}
-                    free_seats_count={item.free_seats_count}
-                />}
+                extraData={isUpdating}
+                renderItem={({item}) => (
+                    <View style={isUpdating && styles.updatingRow}>
+                        <Item
+                            name={item.name}
+                            category={item.category}
+                            manufacturer={item.manufacturer}
+                            seats={item.seats}
+                            free_seats_count={item.free_seats_count}
+                        />
+                    </View>
+                )}
                 keyExtractor={item => item.id}
                 refreshControl={<RefreshControl refreshing={isManualRefreshing} onRefresh={onManualRefresh} />}
             />
@@ -154,6 +161,9 @@ export default function LicensesScreen() {
 }
 
 const createStyles = (colors) => StyleSheet.create({
+    updatingRow: {
+        opacity: 0.5,
+    },
     container: {
         flex: 1,
         backgroundColor: colors.background,

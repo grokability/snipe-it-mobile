@@ -117,6 +117,8 @@ export default function UserItemList({ userId, itemType }) {
         enabled: isListSortLoaded,
     });
 
+    const isUpdating = itemsQuery.isPlaceholderData;
+
     useRefreshOnFocus(queryKey);
 
     const [isManualRefreshing, setIsManualRefreshing] = useState(false);
@@ -179,7 +181,7 @@ export default function UserItemList({ userId, itemType }) {
     );
 
     const countCaption = itemsQuery.data
-        ? <ListCountCaption label={t(config.countable, { count: itemsQuery.data.pages[0].total })} />
+        ? <ListCountCaption label={t(config.countable, { count: itemsQuery.data.pages[0].total })} isUpdating={isUpdating} />
         : null;
 
     if (itemsQuery.isPending) {
@@ -230,7 +232,12 @@ export default function UserItemList({ userId, itemType }) {
                 style={styles.flatlist}
                 data={data}
                 ListHeaderComponent={countCaption}
-                renderItem={({ item }) => <Item row={item} />}
+                extraData={isUpdating}
+                renderItem={({ item }) => (
+                    <View style={isUpdating && styles.updatingRow}>
+                        <Item row={item} />
+                    </View>
+                )}
                 // Older servers repeat the item's id when the user has two of it, such as two seats of one license
                 keyExtractor={(item, index) => `${item.id}-${index}`}
                 refreshControl={<RefreshControl refreshing={isManualRefreshing} onRefresh={onManualRefresh} />}
@@ -240,6 +247,9 @@ export default function UserItemList({ userId, itemType }) {
 }
 
 const createStyles = (colors) => StyleSheet.create({
+    updatingRow: {
+        opacity: 0.5,
+    },
     container: {
         flex: 1,
         backgroundColor: colors.background,

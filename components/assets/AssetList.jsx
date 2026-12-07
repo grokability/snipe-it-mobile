@@ -178,6 +178,8 @@ export default function AssetList({ assignedUserId = null }) {
         enabled: isListSortLoaded,
     });
 
+    const isUpdating = assetsQuery.isPlaceholderData;
+
     useRefreshOnFocus(queryKey);
 
     const [isManualRefreshing, setIsManualRefreshing] = useState(false);
@@ -226,7 +228,7 @@ export default function AssetList({ assignedUserId = null }) {
     const listHeader = (
         <>
             {FilterChipRow}
-            <ListCountCaption label={t('general.countable.assets', { count: assetsQuery.data?.pages[0].total })} />
+            <ListCountCaption label={t('general.countable.assets', { count: assetsQuery.data?.pages[0].total })} isUpdating={isUpdating} />
         </>
     );
 
@@ -388,18 +390,22 @@ export default function AssetList({ assignedUserId = null }) {
                 style={styles.flatlist}
                 data={data}
                 ListHeaderComponent={listHeader}
-                renderItem={({ item }) => <Item
-                    id={item.id}
-                    asset_tag={item.asset_tag}
-                    name={item.model.name}
-                    serial={item.serial}
-                    image={item.image}
-                    // In a user's list every asset is checked out to that user
-                    checkedOut={assignedUserId ? null : item.assigned_to}
-                    status={item.status_label}
-                    deleted={Boolean(item.deleted_at)}
-                />
-                }
+                extraData={isUpdating}
+                renderItem={({ item }) => (
+                    <View style={isUpdating && styles.updatingRow}>
+                        <Item
+                            id={item.id}
+                            asset_tag={item.asset_tag}
+                            name={item.model.name}
+                            serial={item.serial}
+                            image={item.image}
+                            // In a user's list every asset is checked out to that user
+                            checkedOut={assignedUserId ? null : item.assigned_to}
+                            status={item.status_label}
+                            deleted={Boolean(item.deleted_at)}
+                        />
+                    </View>
+                )}
                 keyExtractor={item => item.id}
                 refreshControl={<RefreshControl refreshing={isManualRefreshing} onRefresh={onManualRefresh} />}
             />
@@ -413,6 +419,9 @@ export default function AssetList({ assignedUserId = null }) {
 }
 
 const createStyles = (colors) => StyleSheet.create({
+    updatingRow: {
+        opacity: 0.5,
+    },
     container: {
         flex: 1,
         backgroundColor: colors.background,
