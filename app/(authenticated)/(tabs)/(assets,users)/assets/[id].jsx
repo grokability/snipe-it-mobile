@@ -212,7 +212,7 @@ export default function AssetScreen() {
                 <View style={styles.headerContainer}>
                     <Text style={styles.assetTitle}>{displayValue(asset.name)}</Text>
                     {asset.asset_tag && (
-                        <Text selectable style={styles.assetTag}>{asset.asset_tag}</Text>
+                        <Text selectable style={styles.assetTag}>{t('general.asset_tag')}: {asset.asset_tag}</Text>
                     )}
                     {asset.status_label && (
                         <View style={[styles.statusBadge, {backgroundColor: statusColor}]}>
