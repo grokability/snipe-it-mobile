@@ -297,7 +297,7 @@ const createStyles = (colors) => StyleSheet.create({
         paddingHorizontal: Spacing.md,
         paddingVertical: Spacing.sm,
         borderRadius: BorderRadius.sm,
-        backgroundColor: colors.danger,
+        backgroundColor: colors.checkin,
     },
     checkinButtonText: {
         color: '#fff',
@@ -307,7 +307,7 @@ const createStyles = (colors) => StyleSheet.create({
     checkoutButton: {
         padding: Spacing.lg,
         borderRadius: BorderRadius.md,
-        backgroundColor: colors.success,
+        backgroundColor: colors.checkout,
         alignItems: 'center',
     },
     checkoutButtonText: {

@@ -469,10 +469,10 @@ const createStyles = (colors) => StyleSheet.create({
         alignItems: 'center',
     },
     checkinButton: {
-        backgroundColor: colors.danger,
+        backgroundColor: colors.checkin,
     },
     checkoutButton: {
-        backgroundColor: colors.success,
+        backgroundColor: colors.checkout,
     },
     buttonDisabled: {
         backgroundColor: colors.border,
