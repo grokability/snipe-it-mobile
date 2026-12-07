@@ -161,7 +161,7 @@ export default function UsersScreen() {
     };
 
     const headerToolbar = (
-        <Stack.Toolbar placement="right" buttonContainerColor={colors.headerButtonBackground} tintColor={colors.text}>
+        <Stack.Toolbar placement="right" backgroundColor={colors.backgroundSecondary} buttonContainerColor={colors.headerButtonBackground} tintColor={colors.text}>
             {sortMenu}
         </Stack.Toolbar>
     );

@@ -287,7 +287,7 @@ export default function AssetList({ assignedUserId = null }) {
     };
 
     const headerToolbar = (
-        <Stack.Toolbar placement="right" buttonContainerColor={colors.headerButtonBackground} tintColor={colors.text}>
+        <Stack.Toolbar placement="right" backgroundColor={colors.backgroundSecondary} buttonContainerColor={colors.headerButtonBackground} tintColor={colors.text}>
             <Stack.Toolbar.Button
                 icon={Platform.OS === 'ios' ? 'line.3.horizontal.decrease' : filterIconSource}
                 onPress={() => filterSheetRef.current?.present()}
