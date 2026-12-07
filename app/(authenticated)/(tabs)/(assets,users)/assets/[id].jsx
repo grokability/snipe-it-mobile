@@ -285,13 +285,13 @@ export default function AssetScreen() {
                             )}
                             <PermissionGate permission={PERMISSIONS.ASSETS_AUDIT}>
                                 <Pressable
-                                    style={({pressed}) => [styles.buttonSmall, styles.auditButton, pressed && styles.buttonPressed]}
+                                    style={({pressed}) => [styles.button, styles.auditButton, pressed && styles.buttonPressed]}
                                     onPress={() => router.push({
                                         pathname: `${itemRoutePrefix}/audit/confirm`,
                                         params: { asset_id: id },
                                     })}
                                 >
-                                    <Text style={styles.buttonSmallText}>{t('general.audit')}</Text>
+                                    <Text style={styles.buttonText}>{t('general.audit')}</Text>
                                 </Pressable>
                             </PermissionGate>
                         </View>
@@ -494,17 +494,6 @@ const createStyles = (colors) => StyleSheet.create({
         color: '#fff',
         fontSize: Typography.bodyLarge,
         fontWeight: FontWeight.semibold,
-    },
-    buttonSmall: {
-        width: '100%',
-        padding: Spacing.md,
-        borderRadius: BorderRadius.md,
-        alignItems: 'center',
-    },
-    buttonSmallText: {
-        color: '#fff',
-        fontSize: Typography.body,
-        fontWeight: FontWeight.medium,
     },
     notesText: {
         fontSize: Typography.bodyLarge,
