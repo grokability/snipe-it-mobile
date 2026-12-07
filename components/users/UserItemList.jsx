@@ -1,12 +1,12 @@
 import { View, Text, StyleSheet, RefreshControl, Pressable, Platform } from 'react-native';
 import { Image } from 'expo-image';
 import { useState, useCallback, useMemo, useLayoutEffect } from "react";
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, keepPreviousData } from '@tanstack/react-query';
 import { makeRequest } from "@/helpers/axiosConfig";
 import { userKeys } from "@/helpers/queryKeys";
 import { useRefreshOnFocus } from "@/hooks/useRefreshOnFocus";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { router, useNavigation } from "expo-router";
+import { router, useNavigation, Stack } from "expo-router";
 import { useColors } from "@/hooks/useThemeColors";
 import { Spacing, BorderRadius, Typography, FontWeight } from "@/constants/sizes";
 import { decode } from "html-entities";
@@ -15,9 +15,12 @@ import { useTranslation } from "react-i18next";
 import { floatingHeaderTitle } from "@/components/ui/FloatingHeader";
 import { Ionicons } from '@expo/vector-icons';
 import EmptyState from "@/components/ui/EmptyState";
+import ListCountCaption from "@/components/ui/ListCountCaption";
 import { AssetListSkeleton } from "@/components/ui/Skeleton";
 import { useRedirectIfDenied } from "@/permissions/PermissionContext";
 import { PERMISSIONS } from "@/permissions/PermissionKeys";
+import { useListSort } from "@/hooks/useListSort";
+import { useSortMenu } from "@/hooks/useSortMenu";
 
 const PAGE_SIZE = 25;
 
@@ -29,6 +32,8 @@ const ITEM_TYPES = {
         permissionKey: PERMISSIONS.ACCESSORIES_VIEW,
         icon: 'headset-outline',
         label: 'general.accessories',
+        countable: 'general.countable.accessories',
+        listSortName: 'userAccessories',
         title: 'mobile.user_accessories',
         empty: 'mobile.user_has_no_accessories_assigned',
         route: (itemId) => `/accessories/${itemId}`,
@@ -38,6 +43,8 @@ const ITEM_TYPES = {
         permissionKey: PERMISSIONS.CONSUMABLES_VIEW,
         icon: 'cube-outline',
         label: 'general.consumables',
+        countable: 'general.countable.consumables',
+        listSortName: 'userConsumables',
         title: 'mobile.user_consumables',
         empty: 'mobile.user_has_no_consumables_assigned',
         // /users/{id}/consumables arrived in v8.8.0; older servers answer 404
@@ -50,6 +57,8 @@ const ITEM_TYPES = {
         permissionKey: PERMISSIONS.LICENSES_VIEW,
         icon: 'key-outline',
         label: 'general.licenses',
+        countable: 'general.countable.licenses',
+        listSortName: 'userLicenses',
         title: 'mobile.user_licenses',
         empty: 'mobile.user_has_no_licenses_assigned',
         route: null,
@@ -66,6 +75,9 @@ export default function UserItemList({ userId, itemType }) {
 
     const config = ITEM_TYPES[itemType];
     useRedirectIfDenied(config.permissionKey);
+    const listSort = useListSort(config.listSortName);
+    const { sort, order, isListSortLoaded } = listSort;
+    const sortMenu = useSortMenu(listSort);
 
     // Same query as the User screen, so coming from there the name is already cached
     const userQuery = useQuery({
@@ -81,12 +93,12 @@ export default function UserItemList({ userId, itemType }) {
         });
     }, [navigation, firstName, config, t]);
 
-    const queryKey = userKeys.items(userId, itemType);
+    const queryKey = userKeys.items(userId, itemType, { sort, order });
 
     const itemsQuery = useInfiniteQuery({
         queryKey,
         queryFn: ({ pageParam }) => makeRequest({
-            url: `/users/${userId}/${itemType}?limit=${PAGE_SIZE}&offset=${pageParam}`,
+            url: `/users/${userId}/${itemType}?limit=${PAGE_SIZE}&offset=${pageParam}&sort=${sort}&order=${order}`,
             method: 'get',
             permissionKey: config.permissionKey,
         }),
@@ -101,7 +113,11 @@ export default function UserItemList({ userId, itemType }) {
 
             return fetchedCount;
         },
+        placeholderData: keepPreviousData,
+        enabled: isListSortLoaded,
     });
+
+    const isUpdating = itemsQuery.isPlaceholderData;
 
     useRefreshOnFocus(queryKey);
 
@@ -158,6 +174,16 @@ export default function UserItemList({ userId, itemType }) {
         );
     };
 
+    const headerToolbar = (
+        <Stack.Toolbar placement="right" backgroundColor={colors.backgroundSecondary} buttonContainerColor={colors.headerButtonBackground} tintColor={colors.text}>
+            {sortMenu}
+        </Stack.Toolbar>
+    );
+
+    const countCaption = itemsQuery.data
+        ? <ListCountCaption label={t(config.countable, { count: itemsQuery.data.pages[0].total })} isUpdating={isUpdating} />
+        : null;
+
     if (itemsQuery.isPending) {
         return <AssetListSkeleton />;
     }
@@ -193,9 +219,11 @@ export default function UserItemList({ userId, itemType }) {
 
     return (
         <SafeAreaProvider style={styles.container}>
+            {headerToolbar}
             <FlashList
                 onEndReached={loadMore}
                 onEndReachedThreshold={0.1}
+                maintainVisibleContentPosition={{ disabled: true }}
                 contentInsetAdjustmentBehavior="automatic"
                 contentContainerStyle={{
                     paddingTop: Platform.OS === 'android' ? insets.top + 56 : 0,
@@ -203,7 +231,13 @@ export default function UserItemList({ userId, itemType }) {
                 }}
                 style={styles.flatlist}
                 data={data}
-                renderItem={({ item }) => <Item row={item} />}
+                ListHeaderComponent={countCaption}
+                extraData={isUpdating}
+                renderItem={({ item }) => (
+                    <View style={isUpdating && styles.updatingRow}>
+                        <Item row={item} />
+                    </View>
+                )}
                 // Older servers repeat the item's id when the user has two of it, such as two seats of one license
                 keyExtractor={(item, index) => `${item.id}-${index}`}
                 refreshControl={<RefreshControl refreshing={isManualRefreshing} onRefresh={onManualRefresh} />}
@@ -213,6 +247,9 @@ export default function UserItemList({ userId, itemType }) {
 }
 
 const createStyles = (colors) => StyleSheet.create({
+    updatingRow: {
+        opacity: 0.5,
+    },
     container: {
         flex: 1,
         backgroundColor: colors.background,

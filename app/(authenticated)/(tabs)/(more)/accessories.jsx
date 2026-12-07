@@ -1,6 +1,6 @@
 import {View, Text, StyleSheet, RefreshControl, Pressable, Platform} from 'react-native';
-import {useContext, useState, useMemo} from "react";
-import {useQuery} from '@tanstack/react-query';
+import {useContext, useState, useMemo, useCallback} from "react";
+import {useInfiniteQuery, keepPreviousData} from '@tanstack/react-query';
 import {AuthContext} from "@/context/AuthProvider";
 import {makeRequest} from "@/helpers/axiosConfig";
 import {accessoryKeys} from "@/helpers/queryKeys";
@@ -8,7 +8,7 @@ import {useRefreshOnFocus} from "@/hooks/useRefreshOnFocus";
 import {PERMISSIONS} from "@/permissions/PermissionKeys";
 import {useRedirectIfDenied} from "@/permissions/PermissionContext";
 import {SafeAreaProvider, useSafeAreaInsets} from "react-native-safe-area-context";
-import {router} from "expo-router";
+import {router, Stack} from "expo-router";
 import {useColors} from "@/hooks/useThemeColors";
 import {Spacing, BorderRadius, Typography, FontWeight} from "@/constants/sizes";
 import {FlashList} from "@shopify/flash-list";
@@ -17,6 +17,11 @@ import {useTranslation} from "react-i18next";
 import {Image} from "react-native";
 import {Ionicons} from "@expo/vector-icons";
 import EmptyState from "@/components/ui/EmptyState";
+import ListCountCaption from "@/components/ui/ListCountCaption";
+import {useListSort} from "@/hooks/useListSort";
+import {useSortMenu} from "@/hooks/useSortMenu";
+
+const PAGE_SIZE = 25;
 
 export default function AccessoriesScreen() {
     const colors = useColors();
@@ -26,16 +31,27 @@ export default function AccessoriesScreen() {
 
     const { user } = useContext(AuthContext);
     useRedirectIfDenied(PERMISSIONS.ACCESSORIES_VIEW);
-    const queryKey = accessoryKeys.list({});
+    const listSort = useListSort('accessories');
+    const { sort, order, isListSortLoaded } = listSort;
+    const sortMenu = useSortMenu(listSort);
+    const queryKey = accessoryKeys.list({ sort, order });
 
-    const accessoriesQuery = useQuery({
+    const accessoriesQuery = useInfiniteQuery({
         queryKey,
-        queryFn: () => makeRequest({
+        queryFn: ({ pageParam }) => makeRequest({
             method: 'get',
-            url: '/accessories',
+            url: `/accessories?limit=${PAGE_SIZE}&offset=${pageParam}&sort=${sort}&order=${order}`,
             permissionKey: PERMISSIONS.ACCESSORIES_VIEW,
         }),
+        initialPageParam: 0,
+        getNextPageParam: (lastPage, allPages) => (
+            lastPage?.rows?.length === PAGE_SIZE ? allPages.length * PAGE_SIZE : undefined
+        ),
+        placeholderData: keepPreviousData,
+        enabled: isListSortLoaded,
     });
+
+    const isUpdating = accessoriesQuery.isPlaceholderData;
 
     useRefreshOnFocus(queryKey);
 
@@ -46,7 +62,16 @@ export default function AccessoriesScreen() {
         setIsManualRefreshing(false);
     };
 
-    const accessories = accessoriesQuery.data?.rows ?? [];
+    const accessories = useMemo(
+        () => accessoriesQuery.data?.pages.flatMap((page) => page.rows ?? []) ?? [],
+        [accessoriesQuery.data]
+    );
+
+    const loadMore = useCallback(() => {
+        if (accessoriesQuery.hasNextPage && !accessoriesQuery.isFetchingNextPage) {
+            accessoriesQuery.fetchNextPage();
+        }
+    }, [accessoriesQuery]);
 
     const Item = ({id, image, name, category, manufacturer, qty, remaining_qty}) => {
         const available = remaining_qty > 0;
@@ -88,9 +113,20 @@ export default function AccessoriesScreen() {
         );
     };
 
+    const headerToolbar = (
+        <Stack.Toolbar placement="right" backgroundColor={colors.backgroundSecondary} buttonContainerColor={colors.headerButtonBackground} tintColor={colors.text}>
+            {sortMenu}
+        </Stack.Toolbar>
+    );
+
+    const countCaption = accessoriesQuery.data
+        ? <ListCountCaption label={t('general.countable.accessories', { count: accessoriesQuery.data.pages[0].total })} isUpdating={isUpdating} />
+        : null;
+
     if (!accessoriesQuery.isPending && accessories.length === 0) {
         return (
             <SafeAreaProvider style={styles.container}>
+                {headerToolbar}
                 <EmptyState
                     icon="file-tray-outline"
                     title={t('mobile.no_results')}
@@ -103,7 +139,11 @@ export default function AccessoriesScreen() {
 
     return (
         <SafeAreaProvider style={styles.container}>
+            {headerToolbar}
             <FlashList
+                onEndReached={loadMore}
+                onEndReachedThreshold={0.1}
+                maintainVisibleContentPosition={{ disabled: true }}
                 contentInsetAdjustmentBehavior="automatic"
                 contentContainerStyle={{
                     paddingTop: Platform.OS === 'android' ? insets.top + 56 : 0,
@@ -111,16 +151,22 @@ export default function AccessoriesScreen() {
                 }}
                 style={styles.flatlist}
                 data={accessories}
+                ListHeaderComponent={countCaption}
                 estimatedItemSize={120}
-                renderItem={({item}) => <Item
-                    id={item.id}
-                    image={item.image}
-                    name={item.name}
-                    category={item.category}
-                    manufacturer={item.manufacturer}
-                    qty={item.qty}
-                    remaining_qty={item.remaining_qty}
-                />}
+                extraData={isUpdating}
+                renderItem={({item}) => (
+                    <View style={isUpdating && styles.updatingRow}>
+                        <Item
+                            id={item.id}
+                            image={item.image}
+                            name={item.name}
+                            category={item.category}
+                            manufacturer={item.manufacturer}
+                            qty={item.qty}
+                            remaining_qty={item.remaining_qty}
+                        />
+                    </View>
+                )}
                 keyExtractor={item => item.id}
                 refreshControl={<RefreshControl refreshing={isManualRefreshing} onRefresh={onManualRefresh} />}
             />
@@ -129,6 +175,9 @@ export default function AccessoriesScreen() {
 }
 
 const createStyles = (colors) => StyleSheet.create({
+    updatingRow: {
+        opacity: 0.5,
+    },
     container: {
         flex: 1,
         backgroundColor: colors.background,

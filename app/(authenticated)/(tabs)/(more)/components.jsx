@@ -1,12 +1,13 @@
 import {View, Text, StyleSheet, RefreshControl, Platform, Image} from 'react-native';
-import {useMemo, useState} from "react";
-import {useQuery} from '@tanstack/react-query';
+import {useMemo, useState, useCallback} from "react";
+import {useInfiniteQuery, keepPreviousData} from '@tanstack/react-query';
 import {makeRequest} from "@/helpers/axiosConfig";
 import {componentKeys} from "@/helpers/queryKeys";
 import {useRefreshOnFocus} from "@/hooks/useRefreshOnFocus";
 import {PERMISSIONS} from "@/permissions/PermissionKeys";
 import {useRedirectIfDenied} from "@/permissions/PermissionContext";
 import {SafeAreaProvider, useSafeAreaInsets} from "react-native-safe-area-context";
+import {Stack} from "expo-router";
 import {useColors} from "@/hooks/useThemeColors";
 import {Spacing, BorderRadius, Typography, FontWeight} from "@/constants/sizes";
 import {FlashList} from "@shopify/flash-list";
@@ -14,6 +15,11 @@ import {decode} from "html-entities";
 import {useTranslation} from "react-i18next";
 import {Ionicons} from "@expo/vector-icons";
 import EmptyState from "@/components/ui/EmptyState";
+import ListCountCaption from "@/components/ui/ListCountCaption";
+import {useListSort} from "@/hooks/useListSort";
+import {useSortMenu} from "@/hooks/useSortMenu";
+
+const PAGE_SIZE = 25;
 
 export default function ComponentsScreen() {
     const colors = useColors();
@@ -22,16 +28,27 @@ export default function ComponentsScreen() {
     const {t} = useTranslation();
 
     useRedirectIfDenied(PERMISSIONS.COMPONENTS_VIEW);
-    const queryKey = componentKeys.list({});
+    const listSort = useListSort('components');
+    const { sort, order, isListSortLoaded } = listSort;
+    const sortMenu = useSortMenu(listSort);
+    const queryKey = componentKeys.list({ sort, order });
 
-    const componentsQuery = useQuery({
+    const componentsQuery = useInfiniteQuery({
         queryKey,
-        queryFn: () => makeRequest({
+        queryFn: ({ pageParam }) => makeRequest({
             method: 'get',
-            url: '/components',
+            url: `/components?limit=${PAGE_SIZE}&offset=${pageParam}&sort=${sort}&order=${order}`,
             permissionKey: PERMISSIONS.COMPONENTS_VIEW,
         }),
+        initialPageParam: 0,
+        getNextPageParam: (lastPage, allPages) => (
+            lastPage?.rows?.length === PAGE_SIZE ? allPages.length * PAGE_SIZE : undefined
+        ),
+        placeholderData: keepPreviousData,
+        enabled: isListSortLoaded,
     });
+
+    const isUpdating = componentsQuery.isPlaceholderData;
 
     useRefreshOnFocus(queryKey);
 
@@ -42,7 +59,16 @@ export default function ComponentsScreen() {
         setIsManualRefreshing(false);
     };
 
-    const components = componentsQuery.data?.rows ?? [];
+    const components = useMemo(
+        () => componentsQuery.data?.pages.flatMap((page) => page.rows ?? []) ?? [],
+        [componentsQuery.data]
+    );
+
+    const loadMore = useCallback(() => {
+        if (componentsQuery.hasNextPage && !componentsQuery.isFetchingNextPage) {
+            componentsQuery.fetchNextPage();
+        }
+    }, [componentsQuery]);
 
     const Item = ({image, name, category, manufacturer, qty, remaining}) => {
         const available = remaining > 0;
@@ -78,9 +104,20 @@ export default function ComponentsScreen() {
         );
     };
 
+    const headerToolbar = (
+        <Stack.Toolbar placement="right" backgroundColor={colors.backgroundSecondary} buttonContainerColor={colors.headerButtonBackground} tintColor={colors.text}>
+            {sortMenu}
+        </Stack.Toolbar>
+    );
+
+    const countCaption = componentsQuery.data
+        ? <ListCountCaption label={t('general.countable.components', { count: componentsQuery.data.pages[0].total })} isUpdating={isUpdating} />
+        : null;
+
     if (!componentsQuery.isPending && components.length === 0) {
         return (
             <SafeAreaProvider style={styles.container}>
+                {headerToolbar}
                 <EmptyState
                     icon="file-tray-outline"
                     title={t('mobile.no_results')}
@@ -93,7 +130,11 @@ export default function ComponentsScreen() {
 
     return (
         <SafeAreaProvider style={styles.container}>
+            {headerToolbar}
             <FlashList
+                onEndReached={loadMore}
+                onEndReachedThreshold={0.1}
+                maintainVisibleContentPosition={{ disabled: true }}
                 contentInsetAdjustmentBehavior="automatic"
                 contentContainerStyle={{
                     paddingTop: Platform.OS === 'android' ? insets.top + 56 : 0,
@@ -101,15 +142,21 @@ export default function ComponentsScreen() {
                 }}
                 style={styles.flatlist}
                 data={components}
+                ListHeaderComponent={countCaption}
                 estimatedItemSize={120}
-                renderItem={({item}) => <Item
-                    image={item.image}
-                    name={item.name}
-                    category={item.category}
-                    manufacturer={item.manufacturer}
-                    qty={item.qty}
-                    remaining={item.remaining}
-                />}
+                extraData={isUpdating}
+                renderItem={({item}) => (
+                    <View style={isUpdating && styles.updatingRow}>
+                        <Item
+                            image={item.image}
+                            name={item.name}
+                            category={item.category}
+                            manufacturer={item.manufacturer}
+                            qty={item.qty}
+                            remaining={item.remaining}
+                        />
+                    </View>
+                )}
                 keyExtractor={item => item.id}
                 refreshControl={<RefreshControl refreshing={isManualRefreshing} onRefresh={onManualRefresh} />}
             />
@@ -118,6 +165,9 @@ export default function ComponentsScreen() {
 }
 
 const createStyles = (colors) => StyleSheet.create({
+    updatingRow: {
+        opacity: 0.5,
+    },
     container: {
         flex: 1,
         backgroundColor: colors.background,

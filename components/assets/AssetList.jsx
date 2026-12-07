@@ -7,8 +7,7 @@ import { makeRequest } from "@/helpers/axiosConfig";
 import { assetKeys } from "@/helpers/queryKeys";
 import { useRefreshOnFocus } from "@/hooks/useRefreshOnFocus";
 import {SafeAreaProvider, useSafeAreaInsets} from "react-native-safe-area-context";
-import {useFloatingButtonGroupStyle} from "@/components/ui/FloatingHeader";
-import { router, useLocalSearchParams, useNavigation } from "expo-router";
+import { router, Stack, useLocalSearchParams, useNavigation } from "expo-router";
 import { useColors } from "@/hooks/useThemeColors";
 import { Spacing, BorderRadius, Typography, FontWeight } from "@/constants/sizes";
 import { decode } from "html-entities";
@@ -17,10 +16,14 @@ import { useTranslation } from "react-i18next";
 import { Ionicons } from '@expo/vector-icons';
 import EmptyState from "@/components/ui/EmptyState";
 import FilterChip from "@/components/ui/FilterChip";
+import ListCountCaption from "@/components/ui/ListCountCaption";
 import AssetFilterBottomSheet from "@/components/bottomSheets/AssetFilterBottomSheet";
 import {AssetListSkeleton} from "@/components/ui/Skeleton";
 import {usePermission, useRedirectIfDenied} from "@/permissions/PermissionContext";
 import {PERMISSIONS} from "@/permissions/PermissionKeys";
+import { useIoniconImageSource } from "@/hooks/useIoniconImageSource";
+import { useListSort } from "@/hooks/useListSort";
+import { useSortMenu } from "@/hooks/useSortMenu";
 
 const EMPTY_FILTERS = {
     status: null,
@@ -36,8 +39,8 @@ const EMPTY_FILTERS = {
 
 const PAGE_SIZE = 25;
 
-const buildQuery = ({ offset = 0, search = '', filters = EMPTY_FILTERS, assignedUserId = null }) => {
-    let query = `limit=${PAGE_SIZE}&offset=${offset}&sort=created_at&order=asc`;
+const buildQuery = ({ offset = 0, search = '', filters = EMPTY_FILTERS, assignedUserId = null, sort, order }) => {
+    let query = `limit=${PAGE_SIZE}&offset=${offset}&sort=${sort}&order=${order}`;
     if (search) query += `&search=${encodeURIComponent(search)}`;
     if (filters.status) query += `&status_id=${filters.status.id}`;
     if (filters.category) query += `&category_id=${filters.category.id}`;
@@ -64,7 +67,6 @@ export default function AssetList({ assignedUserId = null }) {
     const styles = useMemo(() => createStyles(colors), [colors]);
     const { t } = useTranslation();
     const navigation = useNavigation();
-    const floatingButtonGroupStyle = useFloatingButtonGroupStyle();
 
     useRedirectIfDenied(PERMISSIONS.ASSETS_VIEW);
     const { denied: createDenied } = usePermission(PERMISSIONS.ASSETS_CREATE);
@@ -101,6 +103,11 @@ export default function AssetList({ assignedUserId = null }) {
 
     const [filters, setFilters] = useState(EMPTY_FILTERS);
     const filterSheetRef = useRef(null);
+    const listSort = useListSort('assets');
+    const { sort, order, isListSortLoaded } = listSort;
+    const sortMenu = useSortMenu(listSort);
+    const filterIconSource = useIoniconImageSource('funnel-outline', colors.text);
+    const addIconSource = useIoniconImageSource('add', colors.text);
 
     const activeFilterCount = useMemo(
         () => Object.values(filters).filter(Boolean).length,
@@ -114,25 +121,6 @@ export default function AssetList({ assignedUserId = null }) {
 
     useLayoutEffect(() => {
         navigation.setOptions({
-            headerRight: () => (
-                <View style={[styles.headerButtonGroup, {marginRight: 8}, floatingButtonGroupStyle]}>
-                    <Pressable onPress={() => filterSheetRef.current?.present()} hitSlop={4}>
-                        <View style={{ width: 26, height: 26 }}>
-                            <Ionicons name="funnel-outline" size={22} color={colors.text} style={{ position: 'absolute', bottom: 0, left: 0 }} />
-                            {activeFilterCount > 0 && (
-                                <View style={[styles.filterBadge, { top: 0, right: 0 }]}>
-                                    <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
-                                </View>
-                            )}
-                        </View>
-                    </Pressable>
-                    {!createDenied && !assignedUserId && (
-                        <Pressable onPress={() => router.push('/assets/create')} hitSlop={4}>
-                            <Ionicons name="add" size={26} color={colors.text} />
-                        </Pressable>
-                    )}
-                </View>
-            ),
             headerSearchBarOptions: {
                 ref: attachSearchBar,
                 autoFocus: Boolean(searchParam),
@@ -154,7 +142,7 @@ export default function AssetList({ assignedUserId = null }) {
                 },
             },
         });
-    }, [navigation, colors.text, colors.primary, t, debouncedSetSearch, activeFilterCount, styles, createDenied, assignedUserId, attachSearchBar, fillSearchBarFromParam, floatingButtonGroupStyle]);
+    }, [navigation, colors.primary, t, debouncedSetSearch, attachSearchBar, fillSearchBarFromParam]);
 
     useEffect(() => {
         if (!searchParam) {
@@ -173,12 +161,12 @@ export default function AssetList({ assignedUserId = null }) {
     // cancel any pending debounce on unmount so we don't update state after user navigates away
     useEffect(() => () => debouncedSetSearch.cancel(), [debouncedSetSearch]);
 
-    const queryKey = assetKeys.list({ search: debouncedSearch, filters, assignedUserId });
+    const queryKey = assetKeys.list({ search: debouncedSearch, filters, assignedUserId, sort, order });
 
     const assetsQuery = useInfiniteQuery({
         queryKey,
         queryFn: ({ pageParam }) => makeRequest({
-            url: `/hardware?${buildQuery({ offset: pageParam, search: debouncedSearch, filters, assignedUserId })}`,
+            url: `/hardware?${buildQuery({ offset: pageParam, search: debouncedSearch, filters, assignedUserId, sort, order })}`,
             method: 'get',
             permissionKey: PERMISSIONS.ASSETS_VIEW,
         }),
@@ -187,7 +175,10 @@ export default function AssetList({ assignedUserId = null }) {
             lastPage?.rows?.length === PAGE_SIZE ? allPages.length * PAGE_SIZE : undefined
         ),
         placeholderData: keepPreviousData,
+        enabled: isListSortLoaded,
     });
+
+    const isUpdating = assetsQuery.isPlaceholderData;
 
     useRefreshOnFocus(queryKey);
 
@@ -233,6 +224,13 @@ export default function AssetList({ assignedUserId = null }) {
             </ScrollView>
         );
     }, [filters, activeFilterCount, removeFilter, styles.chipRow, t]);
+
+    const listHeader = (
+        <>
+            {FilterChipRow}
+            <ListCountCaption label={t('general.countable.assets', { count: assetsQuery.data?.pages[0].total })} isUpdating={isUpdating} />
+        </>
+    );
 
     const Item = ({ id, asset_tag, name, serial, image, checkedOut, status, deleted }) => {
         const [isImageLoading, setIsImageLoading] = useState(true);
@@ -290,13 +288,40 @@ export default function AssetList({ assignedUserId = null }) {
         );
     };
 
+    const headerToolbar = (
+        <Stack.Toolbar placement="right" backgroundColor={colors.backgroundSecondary} buttonContainerColor={colors.headerButtonBackground} tintColor={colors.text}>
+            <Stack.Toolbar.Button
+                icon={Platform.OS === 'ios' ? 'line.3.horizontal.decrease' : filterIconSource}
+                onPress={() => filterSheetRef.current?.present()}
+            >
+                {activeFilterCount > 0 && (
+                    <Stack.Toolbar.Badge style={{ backgroundColor: colors.primary, color: colors.background }}>
+                        {String(activeFilterCount)}
+                    </Stack.Toolbar.Badge>
+                )}
+            </Stack.Toolbar.Button>
+            {sortMenu}
+            <Stack.Toolbar.Button
+                hidden={createDenied || Boolean(assignedUserId)}
+                icon={Platform.OS === 'ios' ? 'plus' : addIconSource}
+                onPress={() => router.push('/assets/create')}
+            />
+        </Stack.Toolbar>
+    );
+
     if (assetsQuery.isPending) {
-        return <AssetListSkeleton />;
+        return (
+            <>
+                {headerToolbar}
+                <AssetListSkeleton />
+            </>
+        );
     }
 
     if (data.length === 0 && !debouncedSearch && activeFilterCount === 0) {
         return (
             <SafeAreaProvider style={styles.container}>
+                {headerToolbar}
                 <EmptyState
                     icon="file-tray-outline"
                     title={assignedUserId ? t('admin.users.message.user_has_no_assets_assigned') : t('mobile.no_results')}
@@ -310,6 +335,7 @@ export default function AssetList({ assignedUserId = null }) {
     if (data.length === 0 && debouncedSearch) {
         return (
             <SafeAreaProvider style={styles.container}>
+                {headerToolbar}
                 <EmptyState
                     title={t('mobile.search_no_results')}
                     message={t('mobile.search_no_results_message')}
@@ -332,6 +358,7 @@ export default function AssetList({ assignedUserId = null }) {
     if (data.length === 0 && activeFilterCount > 0) {
         return (
             <SafeAreaProvider style={styles.container}>
+                {headerToolbar}
                 <EmptyState
                     icon="funnel-outline"
                     title={t('mobile.filter_no_results')}
@@ -350,9 +377,11 @@ export default function AssetList({ assignedUserId = null }) {
 
     return (
         <SafeAreaProvider style={styles.container}>
+            {headerToolbar}
             <FlashList
                 onEndReached={loadMore}
                 onEndReachedThreshold={0.1}
+                maintainVisibleContentPosition={{ disabled: true }}
                 contentInsetAdjustmentBehavior="automatic"
                 contentContainerStyle={{
                     paddingTop: Platform.OS === 'android' ? insets.top + 56 : 0,
@@ -360,19 +389,23 @@ export default function AssetList({ assignedUserId = null }) {
                 }}
                 style={styles.flatlist}
                 data={data}
-                ListHeaderComponent={FilterChipRow}
-                renderItem={({ item }) => <Item
-                    id={item.id}
-                    asset_tag={item.asset_tag}
-                    name={item.model.name}
-                    serial={item.serial}
-                    image={item.image}
-                    // In a user's list every asset is checked out to that user
-                    checkedOut={assignedUserId ? null : item.assigned_to}
-                    status={item.status_label}
-                    deleted={Boolean(item.deleted_at)}
-                />
-                }
+                ListHeaderComponent={listHeader}
+                extraData={isUpdating}
+                renderItem={({ item }) => (
+                    <View style={isUpdating && styles.updatingRow}>
+                        <Item
+                            id={item.id}
+                            asset_tag={item.asset_tag}
+                            name={item.model.name}
+                            serial={item.serial}
+                            image={item.image}
+                            // In a user's list every asset is checked out to that user
+                            checkedOut={assignedUserId ? null : item.assigned_to}
+                            status={item.status_label}
+                            deleted={Boolean(item.deleted_at)}
+                        />
+                    </View>
+                )}
                 keyExtractor={item => item.id}
                 refreshControl={<RefreshControl refreshing={isManualRefreshing} onRefresh={onManualRefresh} />}
             />
@@ -386,6 +419,9 @@ export default function AssetList({ assignedUserId = null }) {
 }
 
 const createStyles = (colors) => StyleSheet.create({
+    updatingRow: {
+        opacity: 0.5,
+    },
     container: {
         flex: 1,
         backgroundColor: colors.background,
@@ -489,31 +525,6 @@ const createStyles = (colors) => StyleSheet.create({
     serialText: {
         fontSize: Typography.caption,
         color: colors.textSecondary,
-    },
-    headerButtonGroup: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: Spacing.lg,
-        borderRadius: BorderRadius.lg,
-        paddingVertical: Spacing.sm,
-        paddingHorizontal: Spacing.md,
-    },
-    filterBadge: {
-        position: 'absolute',
-        top: -4,
-        right: -4,
-        minWidth: 14,
-        height: 14,
-        borderRadius: 7,
-        backgroundColor: colors.primary,
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 2,
-    },
-    filterBadgeText: {
-        fontSize: 9,
-        color: '#ffffff',
-        fontWeight: FontWeight.bold,
     },
     chipRow: {
         flexDirection: 'row',

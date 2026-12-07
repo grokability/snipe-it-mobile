@@ -46,7 +46,13 @@ export const userKeys = {
     details: () => [...userKeys.all, 'detail'],
     detail: (id) => [...userKeys.details(), id],
     // /users/{id}/accessories, /consumables or /licenses: what's checked out to the user
-    items: (id, itemType) => [...userKeys.detail(id), itemType],
+    items: (id, itemType, params) => [...userKeys.detail(id), itemType, params],
+};
+
+// The sort and order saved for each list in AsyncStorage
+export const listSortKeys = {
+    all: ['listSorts'],
+    detail: (listName) => [...listSortKeys.all, listName],
 };
 
 // What a scanned code resolves to. The symbology is part of the key because a 1D barcode and a

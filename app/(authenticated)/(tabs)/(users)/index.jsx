@@ -7,7 +7,7 @@ import { makeRequest } from "@/helpers/axiosConfig";
 import { userKeys } from "@/helpers/queryKeys";
 import { useRefreshOnFocus } from "@/hooks/useRefreshOnFocus";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { router, useNavigation } from "expo-router";
+import { router, Stack, useNavigation } from "expo-router";
 import { useColors } from "@/hooks/useThemeColors";
 import { Spacing, BorderRadius, Typography, FontWeight } from "@/constants/sizes";
 import { decode } from "html-entities";
@@ -15,16 +15,19 @@ import { FlashList } from "@shopify/flash-list";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from '@expo/vector-icons';
 import EmptyState from "@/components/ui/EmptyState";
+import ListCountCaption from "@/components/ui/ListCountCaption";
 import UserBadge from "@/components/users/UserBadge";
 import { UserListSkeleton } from "@/components/ui/Skeleton";
 import { useRedirectIfDenied } from "@/permissions/PermissionContext";
 import { PERMISSIONS } from "@/permissions/PermissionKeys";
+import { useListSort } from "@/hooks/useListSort";
+import { useSortMenu } from "@/hooks/useSortMenu";
 
 const PAGE_SIZE = 25;
 const AVATAR_SIZE = 64;
 
-const buildQuery = ({ offset = 0, search = '' }) => {
-    let query = `limit=${PAGE_SIZE}&offset=${offset}&sort=first_name&order=asc`;
+const buildQuery = ({ offset = 0, search = '', sort, order }) => {
+    let query = `limit=${PAGE_SIZE}&offset=${offset}&sort=${sort}&order=${order}`;
 
     if (search) {
         query += `&search=${encodeURIComponent(search)}`;
@@ -44,6 +47,9 @@ export default function UsersScreen() {
 
     const [debouncedSearch, setDebouncedSearch] = useState('');
     const searchBarRef = useRef(null);
+    const listSort = useListSort('users');
+    const { sort, order, isListSortLoaded } = listSort;
+    const sortMenu = useSortMenu(listSort);
 
     const debouncedSetSearch = useMemo(
         () => debounce((value) => setDebouncedSearch(value), 300),
@@ -72,12 +78,12 @@ export default function UsersScreen() {
     // cancel any pending debounce on unmount so we don't update state after user navigates away
     useEffect(() => () => debouncedSetSearch.cancel(), [debouncedSetSearch]);
 
-    const queryKey = userKeys.list({ search: debouncedSearch });
+    const queryKey = userKeys.list({ search: debouncedSearch, sort, order });
 
     const usersQuery = useInfiniteQuery({
         queryKey,
         queryFn: ({ pageParam }) => makeRequest({
-            url: `/users?${buildQuery({ offset: pageParam, search: debouncedSearch })}`,
+            url: `/users?${buildQuery({ offset: pageParam, search: debouncedSearch, sort, order })}`,
             method: 'get',
             permissionKey: PERMISSIONS.USERS_VIEW,
         }),
@@ -86,7 +92,10 @@ export default function UsersScreen() {
             lastPage?.rows?.length === PAGE_SIZE ? allPages.length * PAGE_SIZE : undefined
         ),
         placeholderData: keepPreviousData,
+        enabled: isListSortLoaded,
     });
+
+    const isUpdating = usersQuery.isPlaceholderData;
 
     useRefreshOnFocus(queryKey);
 
@@ -153,13 +162,25 @@ export default function UsersScreen() {
         );
     };
 
+    const headerToolbar = (
+        <Stack.Toolbar placement="right" backgroundColor={colors.backgroundSecondary} buttonContainerColor={colors.headerButtonBackground} tintColor={colors.text}>
+            {sortMenu}
+        </Stack.Toolbar>
+    );
+
     if (usersQuery.isPending) {
-        return <UserListSkeleton />;
+        return (
+            <>
+                {headerToolbar}
+                <UserListSkeleton />
+            </>
+        );
     }
 
     if (data.length === 0 && !debouncedSearch) {
         return (
             <SafeAreaProvider style={styles.container}>
+                {headerToolbar}
                 <EmptyState
                     icon="people-outline"
                     title={t('mobile.no_results')}
@@ -173,6 +194,7 @@ export default function UsersScreen() {
     if (data.length === 0) {
         return (
             <SafeAreaProvider style={styles.container}>
+                {headerToolbar}
                 <EmptyState
                     title={t('table.no_matching_records')}
                     message={t('mobile.search_no_results_message')}
@@ -189,9 +211,11 @@ export default function UsersScreen() {
 
     return (
         <SafeAreaProvider style={styles.container}>
+            {headerToolbar}
             <FlashList
                 onEndReached={loadMore}
                 onEndReachedThreshold={0.1}
+                maintainVisibleContentPosition={{ disabled: true }}
                 contentInsetAdjustmentBehavior="automatic"
                 contentContainerStyle={{
                     paddingTop: Platform.OS === 'android' ? insets.top + 56 : 0,
@@ -199,7 +223,13 @@ export default function UsersScreen() {
                 }}
                 style={styles.flatlist}
                 data={data}
-                renderItem={({ item }) => <Item user={item} />}
+                ListHeaderComponent={<ListCountCaption label={t('general.countable.users', { count: usersQuery.data.pages[0].total })} isUpdating={isUpdating} />}
+                extraData={isUpdating}
+                renderItem={({ item }) => (
+                    <View style={isUpdating && styles.updatingRow}>
+                        <Item user={item} />
+                    </View>
+                )}
                 keyExtractor={item => item.id}
                 refreshControl={<RefreshControl refreshing={isManualRefreshing} onRefresh={onManualRefresh} />}
             />
@@ -208,6 +238,9 @@ export default function UsersScreen() {
 }
 
 const createStyles = (colors) => StyleSheet.create({
+    updatingRow: {
+        opacity: 0.5,
+    },
     container: {
         flex: 1,
         backgroundColor: colors.background,

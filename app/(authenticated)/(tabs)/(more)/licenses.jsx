@@ -1,12 +1,13 @@
 import {View, Text, StyleSheet, RefreshControl, Platform} from 'react-native';
-import {useMemo, useState} from "react";
-import {useQuery} from '@tanstack/react-query';
+import {useMemo, useState, useCallback} from "react";
+import {useInfiniteQuery, keepPreviousData} from '@tanstack/react-query';
 import {makeRequest} from "@/helpers/axiosConfig";
 import {licenseKeys} from "@/helpers/queryKeys";
 import {useRefreshOnFocus} from "@/hooks/useRefreshOnFocus";
 import {PERMISSIONS} from "@/permissions/PermissionKeys";
 import {useRedirectIfDenied} from "@/permissions/PermissionContext";
 import {SafeAreaProvider, useSafeAreaInsets} from "react-native-safe-area-context";
+import {Stack} from "expo-router";
 import {useColors} from "@/hooks/useThemeColors";
 import {Spacing, BorderRadius, Typography, FontWeight} from "@/constants/sizes";
 import {FlashList} from "@shopify/flash-list";
@@ -14,6 +15,11 @@ import {decode} from "html-entities";
 import {useTranslation} from "react-i18next";
 import {Ionicons} from "@expo/vector-icons";
 import EmptyState from "@/components/ui/EmptyState";
+import ListCountCaption from "@/components/ui/ListCountCaption";
+import {useListSort} from "@/hooks/useListSort";
+import {useSortMenu} from "@/hooks/useSortMenu";
+
+const PAGE_SIZE = 25;
 
 export default function LicensesScreen() {
     const colors = useColors();
@@ -22,16 +28,27 @@ export default function LicensesScreen() {
     const {t} = useTranslation();
 
     useRedirectIfDenied(PERMISSIONS.LICENSES_VIEW);
-    const queryKey = licenseKeys.list({});
+    const listSort = useListSort('licenses');
+    const { sort, order, isListSortLoaded } = listSort;
+    const sortMenu = useSortMenu(listSort);
+    const queryKey = licenseKeys.list({ sort, order });
 
-    const licensesQuery = useQuery({
+    const licensesQuery = useInfiniteQuery({
         queryKey,
-        queryFn: () => makeRequest({
+        queryFn: ({ pageParam }) => makeRequest({
             method: 'get',
-            url: '/licenses',
+            url: `/licenses?limit=${PAGE_SIZE}&offset=${pageParam}&sort=${sort}&order=${order}`,
             permissionKey: PERMISSIONS.LICENSES_VIEW,
         }),
+        initialPageParam: 0,
+        getNextPageParam: (lastPage, allPages) => (
+            lastPage?.rows?.length === PAGE_SIZE ? allPages.length * PAGE_SIZE : undefined
+        ),
+        placeholderData: keepPreviousData,
+        enabled: isListSortLoaded,
     });
+
+    const isUpdating = licensesQuery.isPlaceholderData;
 
     useRefreshOnFocus(queryKey);
 
@@ -42,7 +59,16 @@ export default function LicensesScreen() {
         setIsManualRefreshing(false);
     };
 
-    const licenses = licensesQuery.data?.rows ?? [];
+    const licenses = useMemo(
+        () => licensesQuery.data?.pages.flatMap((page) => page.rows ?? []) ?? [],
+        [licensesQuery.data]
+    );
+
+    const loadMore = useCallback(() => {
+        if (licensesQuery.hasNextPage && !licensesQuery.isFetchingNextPage) {
+            licensesQuery.fetchNextPage();
+        }
+    }, [licensesQuery]);
 
     const Item = ({name, category, manufacturer, seats, free_seats_count}) => {
         const available = free_seats_count > 0;
@@ -75,9 +101,20 @@ export default function LicensesScreen() {
         );
     };
 
+    const headerToolbar = (
+        <Stack.Toolbar placement="right" backgroundColor={colors.backgroundSecondary} buttonContainerColor={colors.headerButtonBackground} tintColor={colors.text}>
+            {sortMenu}
+        </Stack.Toolbar>
+    );
+
+    const countCaption = licensesQuery.data
+        ? <ListCountCaption label={t('general.countable.licenses', { count: licensesQuery.data.pages[0].total })} isUpdating={isUpdating} />
+        : null;
+
     if (!licensesQuery.isPending && licenses.length === 0) {
         return (
             <SafeAreaProvider style={styles.container}>
+                {headerToolbar}
                 <EmptyState
                     icon="file-tray-outline"
                     title={t('mobile.no_results')}
@@ -90,7 +127,11 @@ export default function LicensesScreen() {
 
     return (
         <SafeAreaProvider style={styles.container}>
+            {headerToolbar}
             <FlashList
+                onEndReached={loadMore}
+                onEndReachedThreshold={0.1}
+                maintainVisibleContentPosition={{ disabled: true }}
                 contentInsetAdjustmentBehavior="automatic"
                 contentContainerStyle={{
                     paddingTop: Platform.OS === 'android' ? insets.top + 56 : 0,
@@ -98,14 +139,20 @@ export default function LicensesScreen() {
                 }}
                 style={styles.flatlist}
                 data={licenses}
+                ListHeaderComponent={countCaption}
                 estimatedItemSize={120}
-                renderItem={({item}) => <Item
-                    name={item.name}
-                    category={item.category}
-                    manufacturer={item.manufacturer}
-                    seats={item.seats}
-                    free_seats_count={item.free_seats_count}
-                />}
+                extraData={isUpdating}
+                renderItem={({item}) => (
+                    <View style={isUpdating && styles.updatingRow}>
+                        <Item
+                            name={item.name}
+                            category={item.category}
+                            manufacturer={item.manufacturer}
+                            seats={item.seats}
+                            free_seats_count={item.free_seats_count}
+                        />
+                    </View>
+                )}
                 keyExtractor={item => item.id}
                 refreshControl={<RefreshControl refreshing={isManualRefreshing} onRefresh={onManualRefresh} />}
             />
@@ -114,6 +161,9 @@ export default function LicensesScreen() {
 }
 
 const createStyles = (colors) => StyleSheet.create({
+    updatingRow: {
+        opacity: 0.5,
+    },
     container: {
         flex: 1,
         backgroundColor: colors.background,
