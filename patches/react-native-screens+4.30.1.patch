@@ -1,0 +1,39 @@
+diff --git a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/ScreenFooter.kt b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/ScreenFooter.kt
+index a56b683..4d661f0 100644
+--- a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/ScreenFooter.kt
++++ b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/ScreenFooter.kt
+@@ -95,7 +95,7 @@ class ScreenFooter(
+         layoutFooterOnYAxis(
+             lastContainerHeight,
+             bottom - top,
+-            sheetTopInStableState(requireSheetBehavior().state),
++            currentSheetTop(),
+             lastBottomInset,
+         )
+     }
+@@ -232,10 +232,24 @@ class ScreenFooter(
+         layoutFooterOnYAxis(
+             containerHeight,
+             reactHeight,
+-            sheetTopInStableState(requireSheetBehavior().state),
++            currentSheetTop(),
+         )
+     }
+ 
++    /**
++     * Position of sheet's top **relative to container** for the sheet's current state, which may be
++     * unstable when a layout pass lands while the sheet is being dragged or is settling.
++     */
++    private fun currentSheetTop(): Int {
++        val state = requireSheetBehavior().state
++
++        if (SheetUtils.isStateStable(state)) {
++            return sheetTopInStableState(state)
++        }
++
++        return sheetTopWhileDragging(lastSlideOffset)
++    }
++
+     /**
+      * Layouts this component within parent screen. It takes care only of vertical axis, leaving
+      * horizontal axis solely for React to handle.
