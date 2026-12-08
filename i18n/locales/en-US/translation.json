@@ -46,6 +46,8 @@
     "company": "Company",
     "location": "Location",
     "rtd_location": "Default Location",
+    "location_edit_help": "If left blank, the location will be updated to match the location of whoever (or wherever) this asset is checked out to.",
+    "rtd_location_help": "This is the location of the asset when it is not checked out",
     "status_label": "Status",
     "purchase_date": "Purchase Date",
     "purchase_cost": "Purchase Cost",

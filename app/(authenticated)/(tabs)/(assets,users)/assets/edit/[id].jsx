@@ -73,6 +73,7 @@ export default function EditAssetScreen() {
     const [selectedModel, setSelectedModel] = useState(null);
     const [selectedCompany, setSelectedCompany] = useState(null);
     const [selectedSupplier, setSelectedSupplier] = useState(null);
+    const [selectedLocation, setSelectedLocation] = useState(null);
     const [selectedRtdLocation, setSelectedRtdLocation] = useState(null);
 
     // Dates
@@ -95,6 +96,7 @@ export default function EditAssetScreen() {
     const modelRef = useRef(null);
     const companyRef = useRef(null);
     const supplierRef = useRef(null);
+    const locationRef = useRef(null);
     const rtdLocationRef = useRef(null);
 
     const assetQuery = useQuery({
@@ -130,6 +132,9 @@ export default function EditAssetScreen() {
         }
         if (asset.supplier) {
             setSelectedSupplier({ id: asset.supplier.id, name: decode(asset.supplier.name) });
+        }
+        if (asset.location) {
+            setSelectedLocation({ id: asset.location.id, name: decode(asset.location.name) });
         }
         if (asset.rtd_location) {
             setSelectedRtdLocation({ id: asset.rtd_location.id, name: decode(asset.rtd_location.name) });
@@ -252,13 +257,20 @@ export default function EditAssetScreen() {
             model_id: selectedModel?.id,
             company_id: selectedCompany?.id || null,
             supplier_id: selectedSupplier?.id || null,
-            rtd_location_id: selectedRtdLocation?.id || null,
+            location_id: selectedLocation?.id || null,
             purchase_date: formatDateForApi(purchaseDate),
             next_audit_date: formatDateForApi(nextAuditDate),
             expected_checkin: formatDateForApi(expectedCheckin),
             requestable: requestable,
             byod: byod ? 1 : 0,
         };
+
+        const rtdLocationId = selectedRtdLocation?.id || null;
+        const loadedRtdLocationId = assetQuery.data?.rtd_location?.id || null;
+
+        if (rtdLocationId !== loadedRtdLocationId) {
+            data.rtd_location_id = rtdLocationId;
+        }
 
         if (image?.dataUri) {
             data.image = image.dataUri;
@@ -349,8 +361,16 @@ export default function EditAssetScreen() {
                         />
                         <SelectorButton
                             placeholder={selectPlaceholder}
+                            label={t('general.location')}
+                            value={selectedLocation?.name}
+                            helperText={t('general.location_edit_help')}
+                            onPress={() => locationRef.current?.present()}
+                        />
+                        <SelectorButton
+                            placeholder={selectPlaceholder}
                             label={t('general.rtd_location')}
                             value={selectedRtdLocation?.name}
+                            helperText={t('general.rtd_location_help')}
                             onPress={() => rtdLocationRef.current?.present()}
                         />
                         <FormRow label={t('general.requestable')} horizontal>
@@ -476,10 +496,18 @@ export default function EditAssetScreen() {
                 setSelectedSupplier={setSelectedSupplier}
             />
             <SelectLocationBottomSheet
+                title={t('general.location')}
+                ref={locationRef}
+                selectedLocation={selectedLocation}
+                setSelectedLocation={setSelectedLocation}
+                clearable
+            />
+            <SelectLocationBottomSheet
                 title={t('general.rtd_location')}
                 ref={rtdLocationRef}
                 selectedLocation={selectedRtdLocation}
                 setSelectedLocation={setSelectedRtdLocation}
+                clearable
             />
         </SafeAreaProvider>
     );
