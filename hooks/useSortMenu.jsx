@@ -2,18 +2,15 @@ import { Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SORT_ORDERS } from '@/helpers/listSort';
-import { useColors } from '@/hooks/useThemeColors';
-import { useIoniconImageSource } from '@/hooks/useIoniconImageSource';
+import SwapVert from '@expo/material-symbols/swap_vert.xml';
 
 // An element, not a component: on iOS, Stack.Toolbar drops children that aren't its own types
 export function useSortMenu({ options, sort, order, setSort, setOrder }) {
     const { t } = useTranslation();
-    const colors = useColors();
-    const sortIconSource = useIoniconImageSource('swap-vertical', colors.text);
 
     return (
         <Stack.Toolbar.Menu
-            icon={Platform.OS === 'ios' ? 'arrow.up.arrow.down' : sortIconSource}
+            icon={Platform.OS === 'ios' ? 'arrow.up.arrow.down' : SwapVert}
             accessibilityLabel={t('mobile.sort')}
         >
             <Stack.Toolbar.Menu inline>

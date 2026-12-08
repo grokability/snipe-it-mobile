@@ -14,6 +14,8 @@ import { decode } from "html-entities";
 import { FlashList } from "@shopify/flash-list";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from '@expo/vector-icons';
+import Add from "@expo/material-symbols/add.xml";
+import FilterAlt from "@expo/material-symbols/filter_alt.xml";
 import EmptyState from "@/components/ui/EmptyState";
 import FilterChip from "@/components/ui/FilterChip";
 import ListCountCaption from "@/components/ui/ListCountCaption";
@@ -21,7 +23,6 @@ import AssetFilterBottomSheet from "@/components/bottomSheets/AssetFilterBottomS
 import {AssetListSkeleton} from "@/components/ui/Skeleton";
 import {usePermission, useRedirectIfDenied} from "@/permissions/PermissionContext";
 import {PERMISSIONS} from "@/permissions/PermissionKeys";
-import { useIoniconImageSource } from "@/hooks/useIoniconImageSource";
 import { useListSort } from "@/hooks/useListSort";
 import { useSortMenu } from "@/hooks/useSortMenu";
 
@@ -106,8 +107,6 @@ export default function AssetList({ assignedUserId = null }) {
     const listSort = useListSort('assets');
     const { sort, order, isListSortLoaded } = listSort;
     const sortMenu = useSortMenu(listSort);
-    const filterIconSource = useIoniconImageSource('funnel-outline', colors.text);
-    const addIconSource = useIoniconImageSource('add', colors.text);
 
     const activeFilterCount = useMemo(
         () => Object.values(filters).filter(Boolean).length,
@@ -291,7 +290,7 @@ export default function AssetList({ assignedUserId = null }) {
     const headerToolbar = (
         <Stack.Toolbar placement="right" backgroundColor={colors.backgroundSecondary} buttonContainerColor={colors.headerButtonBackground} tintColor={colors.text}>
             <Stack.Toolbar.Button
-                icon={Platform.OS === 'ios' ? 'line.3.horizontal.decrease' : filterIconSource}
+                icon={Platform.OS === 'ios' ? 'line.3.horizontal.decrease' : FilterAlt}
                 onPress={() => filterSheetRef.current?.present()}
             >
                 {activeFilterCount > 0 && (
@@ -303,7 +302,7 @@ export default function AssetList({ assignedUserId = null }) {
             {sortMenu}
             <Stack.Toolbar.Button
                 hidden={createDenied || Boolean(assignedUserId)}
-                icon={Platform.OS === 'ios' ? 'plus' : addIconSource}
+                icon={Platform.OS === 'ios' ? 'plus' : Add}
                 onPress={() => router.push('/assets/create')}
             />
         </Stack.Toolbar>
