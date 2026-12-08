@@ -19,11 +19,9 @@ export default function Datepicker({onDateChange, initialDate}) {
     const showMode = (currentMode) => {
         DateTimePickerAndroid.open({
             value: date,
-            onChange: (event, selectedDate) => {
-                if (selectedDate) {
-                    setDate(selectedDate);
-                    onDateChange(event, selectedDate);
-                }
+            onValueChange: (event, selectedDate) => {
+                setDate(selectedDate);
+                onDateChange(event, selectedDate);
             },
             mode: currentMode,
             is24Hour: true,

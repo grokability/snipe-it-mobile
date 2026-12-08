@@ -23,12 +23,10 @@ export default function Datepicker({onDateChange, initialDate}) {
                 mode={"date"}
                 display={"default"}
                 locale={"en-US"}
-                onChange={(event, selectedDate) => {
-                    if (selectedDate) {
-                        setDate(selectedDate);
-                        onDateChange(event, selectedDate);
-                    }}
-                }
+                onValueChange={(event, selectedDate) => {
+                    setDate(selectedDate);
+                    onDateChange(event, selectedDate);
+                }}
             />
         </View>
     )
