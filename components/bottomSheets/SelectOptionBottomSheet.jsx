@@ -1,10 +1,8 @@
 import { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
-import { Platform, Pressable, StyleSheet, Text } from "react-native";
+import { Platform } from "react-native";
 import React, { forwardRef, useMemo, useState } from "react";
 import { useColors } from "@/hooks/useThemeColors";
-import { useTranslation } from "react-i18next";
-import { BorderRadius, FontWeight, Spacing, Typography } from "@/constants/sizes";
-import { CloseBtn, SNAP_POINTS } from "@/components/bottomSheets/SelectListBottomSheet";
+import { ClearSelectionButton, CloseBtn, SNAP_POINTS } from "@/components/bottomSheets/SelectListBottomSheet";
 import SelectListContent from "@/components/bottomSheets/SelectListContent";
 
 // @expo/ui's half-height Android sheet keeps full-height content and hides the bottom of it
@@ -19,8 +17,6 @@ const SelectOptionBottomSheet = forwardRef((props, ref) => {
     } = props;
 
     const colors = useColors();
-    const styles = useMemo(() => createStyles(colors), [colors]);
-    const { t } = useTranslation();
     const [searchText, setSearchText] = useState('');
 
     const selectedOption = options.find((option) => option.value === selectedValue);
@@ -64,33 +60,11 @@ const SelectOptionBottomSheet = forwardRef((props, ref) => {
                 selectItem={(item) => selectItem(item)}
                 headerAction={<CloseBtn />}
                 footer={selectedOption ? (
-                    <Pressable
-                        onPress={() => selectItem({ id: '' })}
-                        style={({ pressed }) => [styles.clearButton, pressed && styles.clearButtonPressed]}
-                    >
-                        <Text style={styles.clearButtonText}>{t('general.clear_selection')}</Text>
-                    </Pressable>
+                    <ClearSelectionButton onPress={() => selectItem({ id: '' })} />
                 ) : null}
             />
         </BottomSheetModal>
     );
-});
-
-const createStyles = (colors) => StyleSheet.create({
-    clearButton: {
-        backgroundColor: colors.backgroundTertiary,
-        borderRadius: BorderRadius.md,
-        paddingVertical: Spacing.md,
-        alignItems: 'center',
-    },
-    clearButtonPressed: {
-        opacity: 0.8,
-    },
-    clearButtonText: {
-        color: colors.text,
-        fontSize: Typography.bodyLarge,
-        fontWeight: FontWeight.semibold,
-    },
 });
 
 export default SelectOptionBottomSheet;

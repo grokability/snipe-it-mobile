@@ -8,6 +8,7 @@ const SelectLocationBottomSheet = forwardRef((props, ref) => (
         endpoint="/locations/selectlist"
         selectedValue={props.selectedLocation}
         onSelect={props.setSelectedLocation}
+        clearable={props.clearable}
     />
 ));
 

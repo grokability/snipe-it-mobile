@@ -365,7 +365,6 @@ export default function EditAssetScreen() {
                             value={selectedLocation?.name}
                             helperText={t('general.location_edit_help')}
                             onPress={() => locationRef.current?.present()}
-                            onClear={() => setSelectedLocation(null)}
                         />
                         <SelectorButton
                             placeholder={selectPlaceholder}
@@ -373,7 +372,6 @@ export default function EditAssetScreen() {
                             value={selectedRtdLocation?.name}
                             helperText={t('general.rtd_location_help')}
                             onPress={() => rtdLocationRef.current?.present()}
-                            onClear={() => setSelectedRtdLocation(null)}
                         />
                         <FormRow label={t('general.requestable')} horizontal>
                             <Switch value={requestable} onValueChange={setRequestable} />
@@ -502,12 +500,14 @@ export default function EditAssetScreen() {
                 ref={locationRef}
                 selectedLocation={selectedLocation}
                 setSelectedLocation={setSelectedLocation}
+                clearable
             />
             <SelectLocationBottomSheet
                 title={t('general.rtd_location')}
                 ref={rtdLocationRef}
                 selectedLocation={selectedRtdLocation}
                 setSelectedLocation={setSelectedRtdLocation}
+                clearable
             />
         </SafeAreaProvider>
     );
