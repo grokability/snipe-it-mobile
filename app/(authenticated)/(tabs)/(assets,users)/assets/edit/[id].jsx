@@ -363,12 +363,14 @@ export default function EditAssetScreen() {
                             placeholder={selectPlaceholder}
                             label={t('general.location')}
                             value={selectedLocation?.name}
+                            helperText={t('general.location_edit_help')}
                             onPress={() => locationRef.current?.present()}
                         />
                         <SelectorButton
                             placeholder={selectPlaceholder}
                             label={t('general.rtd_location')}
                             value={selectedRtdLocation?.name}
+                            helperText={t('general.rtd_location_help')}
                             onPress={() => rtdLocationRef.current?.present()}
                         />
                         <FormRow label={t('general.requestable')} horizontal>

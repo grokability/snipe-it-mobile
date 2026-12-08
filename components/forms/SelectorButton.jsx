@@ -5,7 +5,7 @@ import {FormRow} from "@/components/forms/FormRow";
 import {useColors} from "@/hooks/useThemeColors";
 import {Spacing, BorderRadius, Typography} from "@/constants/sizes";
 
-export const SelectorButton = ({label, value, onPress, placeholder}) => {
+export const SelectorButton = ({label, value, onPress, placeholder, helperText}) => {
     const colors = useColors();
     const styles = useMemo(() => createStyles(colors), [colors]);
     return (
@@ -22,6 +22,7 @@ export const SelectorButton = ({label, value, onPress, placeholder}) => {
                 </Text>
                 <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
             </Pressable>
+            {helperText && <Text style={styles.helperText}>{helperText}</Text>}
         </FormRow>
     );
 };
@@ -43,5 +44,9 @@ const createStyles = (colors) => StyleSheet.create({
     selectorButtonText: {
         fontSize: Typography.bodyLarge,
         color: colors.text,
+    },
+    helperText: {
+        fontSize: Typography.caption,
+        color: colors.textSecondary,
     },
 });
