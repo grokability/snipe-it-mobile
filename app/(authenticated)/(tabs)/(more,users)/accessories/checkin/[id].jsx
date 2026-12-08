@@ -170,7 +170,7 @@ const createStyles = (colors) => StyleSheet.create({
         color: colors.textSecondary,
     },
     submitButton: {
-        backgroundColor: colors.danger,
+        backgroundColor: colors.success,
         padding: Spacing.lg,
         borderRadius: BorderRadius.md,
         alignItems: 'center',

@@ -230,7 +230,7 @@ const createStyles = (colors) => StyleSheet.create({
     checkoutButton: {
         padding: Spacing.lg,
         borderRadius: BorderRadius.md,
-        backgroundColor: colors.success,
+        backgroundColor: colors.checkout,
         alignItems: 'center',
     },
     checkoutButtonText: {

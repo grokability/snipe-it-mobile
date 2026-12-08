@@ -19,8 +19,10 @@ export function formatActionDate(actionDate) {
 export function getActionBadgeColor(colors, actionType) {
     switch (actionType) {
         case 'checkout':
+            return colors.checkout;
         case 'checkin from':
         case 'force checkin':
+            return colors.checkin;
         case 'requested':
             return colors.primary;
         case 'create':

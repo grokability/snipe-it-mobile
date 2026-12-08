@@ -22,6 +22,8 @@ export const Colors = {
         danger: '#FF5252',
         warning: '#FFA726',
         info: '#29B6F6',
+        checkout: '#D81B60',
+        checkin: '#605ca8',
 
         // Icons
         icon: '#687076',
@@ -53,6 +55,8 @@ export const Colors = {
         danger: '#EF5350',
         warning: '#FFB74D',
         info: '#4FC3F7',
+        checkout: '#EC407A',
+        checkin: '#8E8AD0',
 
         // Icons
         icon: '#9BA1A6',
