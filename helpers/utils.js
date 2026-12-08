@@ -38,8 +38,9 @@ export function getActionBadgeColor(colors, actionType) {
         case 'token revoked':
         case 'upload deleted':
             return colors.danger;
-        case 'update':
         case 'audit':
+            return colors.audit;
+        case 'update':
         case 'note added':
         case '2FA reset':
         case 'merged':

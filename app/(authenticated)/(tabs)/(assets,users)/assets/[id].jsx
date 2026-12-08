@@ -484,7 +484,7 @@ const createStyles = (colors) => StyleSheet.create({
         textAlign: 'center',
     },
     auditButton: {
-        backgroundColor: colors.primary,
+        backgroundColor: colors.audit,
     },
     buttonPressed: {
         opacity: 0.8,

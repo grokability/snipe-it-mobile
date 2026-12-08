@@ -303,7 +303,7 @@ const createStyles = (colors) => StyleSheet.create({
         textAlign: 'center',
     },
     submitButton: {
-        backgroundColor: colors.primary,
+        backgroundColor: colors.success,
         padding: Spacing.lg,
         borderRadius: BorderRadius.md,
         alignItems: 'center',

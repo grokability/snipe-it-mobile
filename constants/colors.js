@@ -24,6 +24,7 @@ export const Colors = {
         info: '#29B6F6',
         checkout: '#D81B60',
         checkin: '#605ca8',
+        audit: '#3c8dbc',
 
         // Icons
         icon: '#687076',
@@ -57,6 +58,7 @@ export const Colors = {
         info: '#4FC3F7',
         checkout: '#EC407A',
         checkin: '#8E8AD0',
+        audit: '#3c8dbc',
 
         // Icons
         icon: '#9BA1A6',
