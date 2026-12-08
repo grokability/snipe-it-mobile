@@ -2,11 +2,8 @@ import { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { Platform } from "react-native";
 import React, { forwardRef, useMemo, useState } from "react";
 import { useColors } from "@/hooks/useThemeColors";
-import { ClearSelectionButton, CloseBtn, SNAP_POINTS } from "@/components/bottomSheets/SelectListBottomSheet";
+import { ANDROID_FOOTER_SNAP_POINTS, ClearSelectionButton, CloseBtn, SNAP_POINTS } from "@/components/bottomSheets/SelectListBottomSheet";
 import SelectListContent from "@/components/bottomSheets/SelectListContent";
-
-// @expo/ui's half-height Android sheet keeps full-height content and hides the bottom of it
-const ANDROID_SNAP_POINTS = ['90%'];
 
 const SelectOptionBottomSheet = forwardRef((props, ref) => {
     const {
@@ -43,7 +40,7 @@ const SelectOptionBottomSheet = forwardRef((props, ref) => {
         <BottomSheetModal
             index={0}
             ref={ref}
-            snapPoints={Platform.OS === 'android' ? ANDROID_SNAP_POINTS : SNAP_POINTS}
+            snapPoints={Platform.OS === 'android' ? ANDROID_FOOTER_SNAP_POINTS : SNAP_POINTS}
             backgroundStyle={backgroundStyle}
             enablePanDownToClose
             onDismiss={() => setSearchText('')}

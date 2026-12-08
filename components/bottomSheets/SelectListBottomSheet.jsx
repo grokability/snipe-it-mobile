@@ -12,6 +12,8 @@ import { SheetHeaderButton } from "@/components/bottomSheets/SheetHeaderButton";
 import { BorderRadius, FontWeight, Spacing, Typography } from "@/constants/sizes";
 
 export const SNAP_POINTS = ['60%', '90%'];
+// @expo/ui's half-height Android sheet keeps full-height content and hides the bottom of it
+export const ANDROID_FOOTER_SNAP_POINTS = ['90%'];
 
 export const CloseBtn = () => {
     const { close } = useBottomSheet();
@@ -77,7 +79,7 @@ const SelectListBottomSheet = forwardRef((props, ref) => {
         <BottomSheetModal
             index={0}
             ref={ref}
-            snapPoints={SNAP_POINTS}
+            snapPoints={clearable && Platform.OS === 'android' ? ANDROID_FOOTER_SNAP_POINTS : SNAP_POINTS}
             backgroundStyle={backgroundStyle}
             enablePanDownToClose
             onChange={handleIndexChange}
