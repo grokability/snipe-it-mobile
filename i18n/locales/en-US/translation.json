@@ -46,8 +46,6 @@
     "company": "Company",
     "location": "Location",
     "rtd_location": "Default Location",
-    "location_edit_help": "If left blank, the location will be updated to match the location of whoever (or wherever) this asset is checked out to.",
-    "rtd_location_help": "This is the location of the asset when it is not checked out",
     "status_label": "Status",
     "purchase_date": "Purchase Date",
     "purchase_cost": "Purchase Cost",
@@ -197,10 +195,6 @@
     "quick_scan": "Quick Scan",
     "enable_sounds_description": "Plays a sound when Quick Scan opens a code.",
     "flashlight": "Flashlight",
-    "scan_deleted_tag_match_one": "There is also a deleted asset with this tag.",
-    "scan_deleted_tag_match_other": "There are also {{count}} deleted assets with this tag.",
-    "scan_deleted_serial_match_one": "There is also a deleted asset with this serial.",
-    "scan_deleted_serial_match_other": "There are also {{count}} deleted assets with this serial.",
     "scan_not_an_asset": "This code isn't an asset, accessory or consumable.",
     "scan_audit_assets_only": "Only assets can be audited.",
     "scan_multiple_serial": "More than one asset has the serial {{value}}.",
@@ -377,8 +371,6 @@
     "help_join_discord": "Join Discord",
     "help_view_discussions": "View All Discussions",
     "help_view_issues": "View Open Issues",
-    "audit_session_count_one": "{{count}} audited this session",
-    "audit_session_count_other": "{{count}} audited this session",
     "share_error_report_title": "Share this error report?",
     "share_error_report_message": "Sending this helps us find and fix problems like this one. We remove your instance address and login details first, and you can see exactly what will be sent.",
     "share_error_report_show_payload": "See exactly what's sent",
@@ -420,7 +412,13 @@
     "user_has_no_licenses_assigned": "No licenses currently assigned to user.",
     "sort": "Sort",
     "sort_ascending": "Ascending",
-    "sort_descending": "Descending"
+    "sort_descending": "Descending",
+    "scan_deleted_tag_match_one": "There is also a deleted asset with this tag.",
+    "scan_deleted_tag_match_other": "There are also {{count}} deleted assets with this tag.",
+    "scan_deleted_serial_match_one": "There is also a deleted asset with this serial.",
+    "scan_deleted_serial_match_other": "There are also {{count}} deleted assets with this serial.",
+    "audit_session_count_one": "{{count}} audited this session",
+    "audit_session_count_other": "{{count}} audited this session"
   },
   "account": {
     "general": {
