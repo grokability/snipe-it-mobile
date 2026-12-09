@@ -49,7 +49,7 @@ export function stripHost(text) {
     if (typeof text !== 'string') return text;
     return text.replace(
         /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^\s/?#]*)/g,
-        (url, scheme, authority) => (isPublicHost(authority) ? url : `${scheme}[host]`)
+        (url, scheme, authority) => (!authority || isPublicHost(authority) ? url : `${scheme}[host]`)
     );
 }
 
