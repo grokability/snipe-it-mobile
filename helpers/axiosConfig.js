@@ -6,13 +6,18 @@ import { PERMISSION_LABELS } from '@/permissions/PermissionKeys';
 import { PermissionDeniedError } from '@/helpers/errors';
 import i18n from '@/i18n';
 
+// Neither axios nor React Native's networking on iOS or Android times a request out by default.
+const REQUEST_TIMEOUT_MS = 15_000;
+
 // Create instances without baseURL initially
 const apiInstance = axios.create({
     headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+    timeout: REQUEST_TIMEOUT_MS,
 });
 
 const authInstance = axios.create({
     headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+    timeout: REQUEST_TIMEOUT_MS,
 });
 
 // AuthProvider registers its logout here. The root stack guards /login while signed in, so
