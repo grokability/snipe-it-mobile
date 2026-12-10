@@ -12,7 +12,7 @@ import {
     subscribeToPendingReports,
     takeAllPendingReports,
 } from '@/helpers/pendingErrorReports';
-import { buildErrorReportDiscussionUrl } from '@/helpers/errorReportDiscussion';
+import { buildErrorReportDiscussionUrl, ISSUE_TRIAGE_DISCUSSION_URL } from '@/helpers/errorReportDiscussion';
 import { useCopyErrorReportReference } from '@/hooks/useCopyErrorReportReference';
 import { useOpenExternalUrl } from '@/hooks/useOpenExternalUrl';
 
@@ -110,9 +110,20 @@ export default function ErrorReportConsentPrompt() {
         resolvePendingReport(report.fingerprint);
     };
 
+    const handleOpenDiscussionOnly = () => {
+        dismiss();
+        openExternalUrl(ISSUE_TRIAGE_DISCUSSION_URL);
+    };
+
     const handleShare = () => {
         const eventId = sendErrorReport(report);
         dismiss();
+
+        if (report.requestedByUser) {
+            openExternalUrl(buildErrorReportDiscussionUrl(eventId));
+            return;
+        }
+
         // No reference means nothing to offer, so the prompt just closes as it did before
         // rather than showing a follow-up the user cannot act on.
         if (eventId) setSentReference(eventId);
@@ -124,7 +135,11 @@ export default function ErrorReportConsentPrompt() {
         // than being queued straight back up.
         await applyErrorReportingConsent(ErrorReportingConsent.ALWAYS);
         for (const queued of takeAllPendingReports()) {
-            sendErrorReport(queued);
+            const eventId = sendErrorReport(queued);
+
+            if (queued.requestedByUser && eventId) {
+                setSentReference(eventId);
+            }
         }
     };
 
@@ -168,7 +183,11 @@ export default function ErrorReportConsentPrompt() {
                             style={({ pressed }) => [styles.button, styles.primaryButton, pressed && styles.pressed]}
                             accessibilityRole="button"
                         >
-                            <Text style={styles.primaryButtonText}>{t('mobile.share_error_report_share')}</Text>
+                            <Text style={styles.primaryButtonText}>
+                                {report.requestedByUser
+                                    ? t('mobile.share_error_report_share_and_open_discussion')
+                                    : t('mobile.share_error_report_share')}
+                            </Text>
                         </Pressable>
                         <Pressable
                             onPress={handleAlwaysShare}
@@ -177,8 +196,19 @@ export default function ErrorReportConsentPrompt() {
                         >
                             <Text style={styles.secondaryButtonText}>{t('mobile.share_error_report_always')}</Text>
                         </Pressable>
+                        {report.requestedByUser && (
+                            <Pressable
+                                onPress={() => handleOpenDiscussionOnly()}
+                                style={({ pressed }) => [styles.button, styles.secondaryButton, pressed && styles.pressed]}
+                                accessibilityRole="button"
+                            >
+                                <Text style={styles.secondaryButtonText}>
+                                    {t('mobile.share_error_report_discussion_only')}
+                                </Text>
+                            </Pressable>
+                        )}
                         <Pressable
-                            onPress={dismiss}
+                            onPress={() => dismiss()}
                             style={({ pressed }) => [styles.button, pressed && styles.pressed]}
                             accessibilityRole="button"
                         >

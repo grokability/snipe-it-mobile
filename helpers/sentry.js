@@ -8,7 +8,8 @@ import {
     getErrorReportingConsent,
     setErrorReportingConsent,
 } from '@/helpers/errorReportingConsent';
-import { queueErrorReport, discardPendingReports } from '@/helpers/pendingErrorReports';
+import { queueErrorReport, holdErrorReport, discardPendingReports } from '@/helpers/pendingErrorReports';
+import { isExpectedLoginFailure } from '@/helpers/loginTelemetry';
 import { recordErrorReportReference, clearErrorReportReference } from '@/helpers/errorReportReference';
 
 // The DSN is embedded in the client bundle by design and is not a secret. The upload
@@ -24,7 +25,8 @@ let isRunning = false;
 
 // Everything the SDK wants to send passes through here, after scrubEvent has stripped it.
 //
-// ASK hands the scrubbed event to the pending queue and drops it from this pipeline. The
+// ASK hands the scrubbed event to the pending queue and drops it from this pipeline. An expected
+// login failure is held instead, and is offered only if the user taps Get help. The
 // prompt re-sends an approved report with client.sendEvent(), which skips beforeSend, so an
 // approved report does not arrive back here and get queued a second time.
 //
@@ -39,6 +41,11 @@ function gateEvent(event, hint) {
             recordErrorReportReference(scrubbed);
             return scrubbed;
         case ErrorReportingConsent.ASK:
+            if (scrubbed.tags?.login_stage && isExpectedLoginFailure(scrubbed.tags.failure_reason)) {
+                holdErrorReport(scrubbed, hint);
+                return null;
+            }
+
             queueErrorReport(scrubbed, hint);
             return null;
         default:
