@@ -41,6 +41,21 @@ export function axiosFailureCode(error) {
     return `http-${error.response.status}`;
 }
 
+const UNEXPECTED_FAILURE_CODES = new Set(['unexpected', 'missing-client-id', ...OAUTH_TOKEN_ERRORS]);
+
+// Expected failures come from the user's server or network, not from the app or Snipe-IT.
+export function isExpectedLoginFailure(code) {
+    return !UNEXPECTED_FAILURE_CODES.has(code);
+}
+
+function levelFor(code, level) {
+    if (isExpectedLoginFailure(code)) {
+        return 'info';
+    }
+
+    return level;
+}
+
 function tagsFor(stage, error, shape, code) {
     return {
         login_stage: stage,
@@ -68,16 +83,20 @@ function fingerprintFor(stage, code) {
 // processors after its integrations, so what those add is covered too.
 function captureForDomain(domain, capture) {
     const host = parseHost(domain);
+    let eventId;
     Sentry.withScope((scope) => {
         scope.addEventProcessor((event) => stripKnownHost(event, host));
-        capture();
+        eventId = capture();
     });
+
+    return eventId;
 }
 
+// Returns the Sentry event id, which the login form passes to Get help.
 export function captureLoginException({ stage, error, domain, code, level = 'error', extra = {} }) {
     const shape = describeDomain(domain);
-    captureForDomain(domain, () => Sentry.captureException(error, {
-        level,
+    return captureForDomain(domain, () => Sentry.captureException(error, {
+        level: levelFor(code, level),
         fingerprint: fingerprintFor(stage, code),
         tags: tagsFor(stage, error, shape, code),
         contexts: { domain_shape: shape },
@@ -96,8 +115,8 @@ export function captureLoginException({ stage, error, domain, code, level = 'err
 
 export function captureLoginMessage({ stage, message, domain, reason, level = 'warning', extra = {} }) {
     const shape = describeDomain(domain);
-    captureForDomain(domain, () => Sentry.captureMessage(message, {
-        level,
+    return captureForDomain(domain, () => Sentry.captureMessage(message, {
+        level: levelFor(reason, level),
         fingerprint: fingerprintFor(stage, reason),
         tags: {
             login_stage: stage,

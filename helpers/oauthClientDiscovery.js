@@ -48,9 +48,9 @@ function transportFailureCode(error) {
 // - { outcome: 'oauth', clientId }
 // - { outcome: 'no-oauth' }: no mobile OAuth client, so the form falls through to token entry.
 // - { outcome: 'superseded' }: isCurrent() turned false while retrying; the form discards it.
-// - { outcome: 'failure', code }: code is http-<status>, invalid-response, timeout, cancel, or for
-//   a rejected request host-not-found, tls, certificate-untrusted or transport on Android and
-//   transport-security on iOS. Aborting `signal` is the user's Cancel, which yields `cancel` without reporting
+// - { outcome: 'failure', code, eventId }: eventId is the Sentry event, absent for cancel. code is
+//   http-<status>, invalid-response, timeout, cancel, or for a rejected request host-not-found, tls,
+//   certificate-untrusted or transport on Android and transport-security on iOS. Aborting `signal` is the user's Cancel, which yields `cancel` without reporting
 //   anything to Sentry, since the instance did nothing wrong.
 export async function discoverOAuthClient(domain, { isCurrent = () => true, signal } = {}) {
     const controller = new AbortController();
@@ -101,7 +101,7 @@ export async function discoverOAuthClient(domain, { isCurrent = () => true, sign
             return { outcome: 'failure', code: 'cancel' };
         }
         const code = abortReason === 'timeout' ? 'timeout' : transportFailureCode(error);
-        captureLoginException({
+        const eventId = captureLoginException({
             stage: 'oauth-discovery',
             error,
             domain,
@@ -113,7 +113,7 @@ export async function discoverOAuthClient(domain, { isCurrent = () => true, sign
                 abort_reason: abortReason,
             },
         });
-        return { outcome: 'failure', code };
+        return { outcome: 'failure', code, eventId };
     } finally {
         clearTimeout(timeoutId);
         signal?.removeEventListener('abort', cancelByUser);
@@ -133,14 +133,14 @@ export async function discoverOAuthClient(domain, { isCurrent = () => true, sign
     // would fail too.
     if (!response.ok) {
         const code = `http-${response.status}`;
-        captureLoginMessage({
+        const eventId = captureLoginMessage({
             stage: 'oauth-discovery',
             message: `OAuth client discovery returned HTTP ${response.status}`,
             domain,
             reason: code,
             extra: { elapsed_ms: Date.now() - startedAt },
         });
-        return { outcome: 'failure', code };
+        return { outcome: 'failure', code, eventId };
     }
 
     try {
@@ -158,7 +158,7 @@ export async function discoverOAuthClient(domain, { isCurrent = () => true, sign
     } catch (error) {
         // A 2xx that is not JSON: a wrong URL whose host answers every path with a page, or a
         // reverse proxy or captive portal. Token entry would send the token to the same place.
-        captureLoginException({
+        const eventId = captureLoginException({
             stage: 'oauth-discovery',
             error,
             domain,
@@ -166,6 +166,6 @@ export async function discoverOAuthClient(domain, { isCurrent = () => true, sign
             level: 'warning',
             extra: { reason_detail: 'response body was not JSON' },
         });
-        return { outcome: 'failure', code: 'invalid-response' };
+        return { outcome: 'failure', code: 'invalid-response', eventId };
     }
 }

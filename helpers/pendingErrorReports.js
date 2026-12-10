@@ -7,6 +7,9 @@
 
 const pending = [];
 const settled = new Set();
+// Expected login failures, keyed by event id, waiting for the user to tap Get help.
+const held = new Map();
+const MAX_HELD_REPORTS = 5;
 const listeners = new Set();
 
 // Identifies an error by its shape rather than its text, so a login that fails the same way
@@ -43,6 +46,38 @@ export function queueErrorReport(event, hint) {
 
     pending.push({ event, hint, fingerprint });
     notify();
+    return true;
+}
+
+export function holdErrorReport(event, hint) {
+    held.set(event.event_id, { event, hint });
+
+    if (held.size > MAX_HELD_REPORTS) {
+        held.delete(held.keys().next().value);
+    }
+}
+
+// Puts a held report in front of the user, even if they already answered for the same failure.
+// The report stays held, so declining and tapping Get help again asks again. Returns false when
+// there is no such report.
+export function askToShareHeldReport(eventId) {
+    const entry = held.get(eventId);
+
+    if (!entry) {
+        return false;
+    }
+
+    const fingerprint = fingerprintOf(entry.event);
+    settled.delete(fingerprint);
+    const index = pending.findIndex((queued) => queued.fingerprint === fingerprint);
+
+    if (index !== -1) {
+        pending.splice(index, 1);
+    }
+
+    pending.unshift({ ...entry, fingerprint, requestedByUser: true });
+    notify();
+
     return true;
 }
 
@@ -83,5 +118,6 @@ export function takeAllPendingReports() {
 
 export function discardPendingReports() {
     pending.splice(0, pending.length);
+    held.clear();
     notify();
 }
