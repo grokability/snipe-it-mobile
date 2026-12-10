@@ -3,6 +3,7 @@ import { StyleSheet, TextInput, Text, TouchableOpacity, ActivityIndicator, View,
 import * as SecureStore from 'expo-secure-store';
 import BrowserLoginButton from "@/components/auth/BrowserLoginButton";
 import BearerTokenLogin from "@/components/auth/BearerTokenLogin";
+import LoginFailureActions from "@/components/auth/LoginFailureActions";
 import { useColors } from "@/hooks/useThemeColors";
 import { Spacing, BorderRadius, Typography } from "@/constants/sizes";
 import { useTranslation } from "react-i18next";
@@ -32,8 +33,9 @@ const LoginForm = ({ onBearerLogin, onDomainChange }) => {
     // Why Continue sent no request: normalizeDomain's error code, or 'cleartext-not-local'.
     const [domainRejection, setDomainRejection] = useState(null);
     const [schemeWasAdded, setSchemeWasAdded] = useState(false);
-    // Why the last check failed: one of discoverOAuthClient's failure codes.
-    const [failureCode, setFailureCode] = useState(null);
+    // The last failed check: discoverOAuthClient's failure code and Sentry event id.
+    const [failure, setFailure] = useState(null);
+    const [tokenChosen, setTokenChosen] = useState(false);
     const checkGeneration = useRef(0);
     const discoveryCancel = useRef(null);
 
@@ -72,6 +74,7 @@ const LoginForm = ({ onBearerLogin, onDomainChange }) => {
         setManualClientId('');
         setDomainRejection(null);
         setSchemeWasAdded(false);
+        setTokenChosen(false);
     };
 
     // The normalized form names the same instance, so rewriting the field leaves the phase and
@@ -136,11 +139,17 @@ const LoginForm = ({ onBearerLogin, onDomainChange }) => {
                 addLoginBreadcrumb('Instance supports OAuth, showing browser login');
                 break;
             case 'no-oauth':
+                setTokenChosen(false);
                 setPhase(PHASE.BEARER);
                 addLoginBreadcrumb('No OAuth client, falling back to token entry');
                 break;
             case 'failure':
-                setFailureCode(result.code);
+                setFailure({
+                    stage: 'oauth-discovery',
+                    code: result.code,
+                    eventId: result.eventId,
+                    failedAt: new Date().toISOString(),
+                });
                 setPhase(PHASE.ERROR);
                 addLoginBreadcrumb('Instance unreachable, showing error state', { code: result.code });
                 break;
@@ -175,6 +184,12 @@ const LoginForm = ({ onBearerLogin, onDomainChange }) => {
         checkGeneration.current++;
         discoveryCancel.current?.abort();
         setPhase(PHASE.DOMAIN);
+    };
+
+    const handleUseToken = () => {
+        addLoginBreadcrumb('Token login chosen after a failed check', { code: failure?.code });
+        setTokenChosen(true);
+        setPhase(PHASE.BEARER);
     };
 
     return (
@@ -232,7 +247,9 @@ const LoginForm = ({ onBearerLogin, onDomainChange }) => {
 
             {phase === PHASE.BEARER && (
                 <>
-                    <Text style={styles.noOAuthText}>{t('mobile.oauth_not_supported')}</Text>
+                    {!tokenChosen && (
+                        <Text style={styles.noOAuthText}>{t('mobile.oauth_not_supported')}</Text>
+                    )}
                     <BearerTokenLogin onLogin={onBearerLogin} domain={domain} />
                     <TouchableOpacity
                         onPress={() => setShowManualOAuth(prev => !prev)}
@@ -263,10 +280,10 @@ const LoginForm = ({ onBearerLogin, onDomainChange }) => {
 
             {phase === PHASE.ERROR && (
                 <>
-                    <Text style={styles.errorText}>{failureMessage(failureCode)}</Text>
+                    <Text style={styles.errorText}>{failureMessage(failure?.code)}</Text>
                     {/* iOS reports an untrusted certificate the same way as every other failed
                         request, so it can only be named as a possible cause, and only over https. */}
-                    {failureCode === 'transport-security' && domainShape.scheme === 'https' && (
+                    {failure?.code === 'transport-security' && domainShape.scheme === 'https' && (
                         <Text style={styles.fieldNote}>{t('mobile.certificate_trust_hint_ios')}</Text>
                     )}
                     {mayNeedLocalNetworkPermission(domain) && (
@@ -277,6 +294,7 @@ const LoginForm = ({ onBearerLogin, onDomainChange }) => {
                         <Text style={styles.fieldNote}>{t('mobile.plain_http_hint')}</Text>
                     )}
                     <Button title={t('mobile.retry')} onPress={() => setPhase(PHASE.DOMAIN)} />
+                    <LoginFailureActions failure={failure} onUseToken={() => handleUseToken()} />
                 </>
             )}
         </View>
