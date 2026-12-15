@@ -2,7 +2,6 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { router, Stack, useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } from "expo-router";
 import {
     ActivityIndicator,
-    Alert,
     AppState,
     Linking,
     Platform,
@@ -13,7 +12,7 @@ import {
     TouchableOpacity
 } from "react-native";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import * as Haptics from 'expo-haptics';
 import * as SecureStore from 'expo-secure-store';
 import BarcodeOverlay from "@/components/camera/BarcodeOverlay";
@@ -25,14 +24,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import {
     classifyBarcodeSymbology,
-    resolveScannedAsset,
     SCANNER_CAMERA_DETENTS,
     scannedItemHref,
-    scannedItemQueryOptions,
     stripCodabarStartStop,
 } from "@/helpers/scannerUtils";
-import { assetKeys, scanKeys } from "@/helpers/queryKeys";
 import { playScanSuccessSound } from "@/helpers/scanSound";
+import { useOpenScannedCode } from "@/hooks/useOpenScannedCode";
 
 const BARCODE_STALE_MS = 800; // Drop the overlay if its barcode hasn't been re-detected within this window
 const BOUNDS_SMOOTHING_ALPHA = 0.35; // Lower = smoother/more lag, higher = snappier/more jitter
@@ -42,11 +39,6 @@ const BOUNDS_SMOOTHING_ALPHA = 0.35; // Lower = smoother/more lag, higher = snap
 // zoom as maxZoom ^ zoom) lets people hold the phone back far enough to focus. Android maps zoom
 // linearly to each phone's maximum (8x to 100x), so no fixed value is safe there.
 const SCANNER_ZOOM = Platform.OS === 'ios' ? 0.1 : 0;
-
-// On iOS a scanned item, or audit confirm in audit mode, opens inside the sheet, on top of the camera. Android's formSheet can't
-// hold a nested stack (react-native-screens 4.30), so there the sheet closes and the item opens
-// in its tab.
-const OPENS_ITEMS_IN_SHEET = Platform.OS === 'ios';
 
 const OPENING_INDICATOR_SIZE = 72;
 const QUICK_SCAN_STORAGE_KEY = 'quick_scan';
@@ -68,6 +60,8 @@ const getQuickScanEnabled = () => {
         return false;
     }
 };
+
+const scannedCodeFor = (barcode) => ({ data: barcode.data, symbology: classifyBarcodeSymbology(barcode.type) });
 
 const hasBounds = (barcode) => barcode.bounds?.size.width > 0 && barcode.bounds?.size.height > 0;
 
@@ -117,7 +111,6 @@ export default function Home() {
     const cameraRef = useRef(null);
     const isSelectingRef = useRef(false);
     const [domain, setDomain] = useState(null);
-    const queryClient = useQueryClient();
     const isFocused = useIsFocused();
     const navigation = useNavigation();
     const [quickScanEnabled, setQuickScanEnabled] = useState(getQuickScanEnabled);
@@ -133,35 +126,17 @@ export default function Home() {
         SecureStore.getItemAsync('domain').then((storedDomain) => setDomain(storedDomain));
     }, []);
 
-    // Resolves a barcode, and fills the cache the found asset's (and its deleted matches') or item's
-    // detail screen reads, so opening it after a scan needs no second request. storedDomain decides
-    // whether a scanned URL belongs to this Snipe-IT instance.
-    const scanQueryOptions = (barcode, storedDomain) => {
-        const symbology = classifyBarcodeSymbology(barcode.type);
-
-        return {
-            queryKey: scanKeys.resolution(symbology, barcode.data),
-            queryFn: async () => {
-                const scanResolution = await resolveScannedAsset(barcode.data, symbology, storedDomain);
-
-                if (scanResolution.outcome === 'found') {
-                    [scanResolution.asset, ...scanResolution.deletedMatches].forEach((asset) => {
-                        queryClient.setQueryData(assetKeys.detail(String(asset.id)), asset);
-                    });
-                }
-
-                const itemQuery = scannedItemQueryOptions(scanResolution);
-                // Without the view permission the item goes unnamed; the scan itself still resolved
-                const item = itemQuery ? await queryClient.fetchQuery(itemQuery).catch(() => null) : null;
-
-                return { ...scanResolution, item };
-            },
-        };
-    };
+    const { scanQueryOptions, openScannedCode } = useOpenScannedCode({
+        isAuditMode,
+        onSearchAssets: () => {
+            setScanningPaused(true);
+            setBarcodes([]);
+        },
+    });
 
     // Resolves each barcode in frame so BarcodeOverlay can label it, once the stored domain is known
     const scanQueries = useQueries({
-        queries: barcodes.map((barcode) => ({ ...scanQueryOptions(barcode, domain), enabled: domain !== null })),
+        queries: barcodes.map((barcode) => ({ ...scanQueryOptions(scannedCodeFor(barcode), domain), enabled: domain !== null })),
     });
 
     useEffect(() => {
@@ -260,105 +235,15 @@ export default function Home() {
         setOpeningBarcode(barcode);
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
 
-        // Reuses the overlay's lookup: cached if it landed, awaited if it's still in flight
-        let scanResolution;
+        const opened = await openScannedCode(scannedCodeFor(barcode));
 
-        try {
-            const storedDomain = await SecureStore.getItemAsync('domain');
-            scanResolution = await queryClient.fetchQuery(scanQueryOptions(barcode, storedDomain));
-        } catch {
+        if (!opened) {
             clearBarcodes();
-            return;
-        }
-
-        if (scanResolution.outcome === 'otherInstance') {
-            clearBarcodes();
-            Alert.alert(
-                t('mobile.scan_domain_mismatch_title'),
-                t('mobile.scan_domain_mismatch_message'),
-                [{ text: t('mobile.ok') }]
-            );
-            return;
-        }
-
-        const href = scannedItemHref(scanResolution, isAuditMode, OPENS_ITEMS_IN_SHEET);
-
-        if (!href) {
-            clearBarcodes();
-            alertScanNotOpened(scanResolution, barcode.data);
             return;
         }
 
         setBarcodes([]);
         quickScanSkipRef.current = { data: barcode.data, lastSeenAt: null };
-
-        if (OPENS_ITEMS_IN_SHEET) {
-            router.push(href);
-            return;
-        }
-
-        if (isAuditMode) {
-            router.replace(href);
-            return;
-        }
-
-        setTimeout(async () => {
-            await router.replace(href, { withAnchor: true });
-        }, 300);
-    };
-
-    // Says why a scan didn't open anything. Scanning has already resumed underneath. Outside audit
-    // mode, a tag or plain value that found nothing or several assets can be searched for in the
-    // asset list, whose search also matches model, manufacturer, location and serial.
-    const alertScanNotOpened = (scanResolution, scannedData) => {
-        const { outcome, asset, kind, value, matchedBy, onlyDeleted } = scanResolution;
-        const okButton = [{ text: t('mobile.ok') }];
-        const canSearchAssets = !isAuditMode && (kind === 'assetTag' || kind === 'ambiguous');
-        const searchButtons = canSearchAssets
-            ? [
-                { text: t('general.cancel'), style: 'cancel' },
-                { text: t('mobile.scan_search_assets'), onPress: () => searchAssetsFor(value, onlyDeleted) },
-            ]
-            : okButton;
-
-        if (outcome === 'found' && asset.deleted_at) {
-            Alert.alert(t('admin.hardware.general.deleted'), undefined, okButton);
-            return;
-        }
-
-        if (outcome === 'notAsset' && (kind === 'accessoryId' || kind === 'consumableId')) {
-            Alert.alert(t('mobile.scan_audit_assets_only'), undefined, okButton);
-            return;
-        }
-
-        if (outcome === 'notAsset') {
-            Alert.alert(t('mobile.scan_not_an_asset'), undefined, okButton);
-            return;
-        }
-
-        if (outcome === 'multiple') {
-            const multipleKey = matchedBy === 'serial' ? 'mobile.scan_multiple_serial' : 'mobile.scan_multiple_tag';
-            Alert.alert(t(multipleKey, { value }), undefined, searchButtons);
-            return;
-        }
-
-        // The scanned value is the title, so people can see what the app read. Android cuts titles
-        // off after two lines, too short for the not-found string.
-        Alert.alert(
-            scannedData,
-            t('general.generic_model_not_found', { model: t('general.asset') }),
-            searchButtons
-        );
-    };
-
-    // Several matches that are all deleted are searched for among deleted assets, since the asset
-    // list otherwise leaves them out
-    const searchAssetsFor = (value, onlyDeleted) => {
-        const statusParam = onlyDeleted ? '&status=Deleted' : '';
-
-        setScanningPaused(true);
-        setBarcodes([]);
-        router.replace(`/(authenticated)/(tabs)/(assets)?search=${encodeURIComponent(value)}${statusParam}`);
     };
 
     useEffect(() => {
