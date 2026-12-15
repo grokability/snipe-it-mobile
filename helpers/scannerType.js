@@ -10,3 +10,7 @@ export function getScannerType() {
         return 'camera';
     }
 }
+
+export function setScannerType(scannerType) {
+    SecureStore.setItem(SCANNER_TYPE_STORAGE_KEY, scannerType);
+}
