@@ -22,12 +22,52 @@ const BARCODE_TYPES_2D = new Set(['qr', 'datamatrix', 'aztec', 'pdf417']);
 const BARCODE_TYPES_1D = new Set(['code128', 'code39', 'code93', 'codabar', 'ean13', 'ean8', 'itf14', 'upc_a', 'upc_e']);
 
 export function classifyBarcodeSymbology(type) {
-    if (BARCODE_TYPES_2D.has(type)) {
+    return classifyBySets(type, BARCODE_TYPES_2D, BARCODE_TYPES_1D);
+}
+
+// The same partition for the symbology a hardware scanner reports with an intent scan. Zebra
+// DataWedge sends label_type ("LABEL-TYPE-CODE128") and Datalogic sends barcode_type, either as an
+// SDK BarcodeID name ("CODE128") or a display name ("Code 128"), so both are compared with the
+// prefix, case, spaces and punctuation removed. Honeywell sends a one-character codeId.
+const HARDWARE_SYMBOLOGIES_2D = new Set([
+    'QRCODE', 'MICROQR', 'GS1QRCODE', 'DATAMATRIX', 'GS1DATAMATRIX', 'AZTEC', 'PDF417', 'MICROPDF',
+    'MICROPDF417', 'MAXICODE', 'DOTCODE', 'HANXIN', 'GRIDMATRIX',
+]);
+const HARDWARE_SYMBOLOGIES_1D = new Set([
+    'CODE128', 'EAN128', 'GS1128', 'CODE39', 'CODE93', 'CODABAR', 'EAN13', 'EAN8', 'UPCA', 'UPCE',
+    'UPCE0', 'UPCE1', 'I2OF5', 'INTERLEAVED25', 'INTERLEAVED2OF5', 'ITF14',
+]);
+const HONEYWELL_CODE_IDS_2D = new Set(['s', 'w', 'z', 'r', 'R', 'x', 'X', 'H', '.']);
+const HONEYWELL_CODE_IDS_1D = new Set(['j', 'I', 'b', 'i', 'a', 'd', '`', 'D', 'c', 'E', 'e']);
+
+function classifyBySets(value, set2d, set1d) {
+    if (set2d.has(value)) {
         return '2d';
     }
 
-    if (BARCODE_TYPES_1D.has(type)) {
+    if (set1d.has(value)) {
         return '1d';
+    }
+
+    return 'unknown';
+}
+
+// vendor is the scanner service the scan came from: 'zebra', 'honeywell' or 'datalogic'. Any other
+// vendor, a missing value or an unlisted symbology is 'unknown', which parseScannedCode looks up
+// as a URL or as a tag, then a serial.
+export function classifyHardwareSymbology(vendor, symbology) {
+    if (typeof symbology !== 'string') {
+        return 'unknown';
+    }
+
+    if (vendor === 'honeywell') {
+        return classifyBySets(symbology, HONEYWELL_CODE_IDS_2D, HONEYWELL_CODE_IDS_1D);
+    }
+
+    if (vendor === 'zebra' || vendor === 'datalogic') {
+        const normalized = symbology.toUpperCase().replace(/^LABEL-TYPE-/, '').replace(/[^A-Z0-9]/g, '');
+
+        return classifyBySets(normalized, HARDWARE_SYMBOLOGIES_2D, HARDWARE_SYMBOLOGIES_1D);
     }
 
     return 'unknown';
