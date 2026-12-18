@@ -9,12 +9,14 @@ import {PermissionGate} from "@/permissions/PermissionGate";
 import {PERMISSIONS} from "@/permissions/PermissionKeys";
 import {useColors} from "@/hooks/useThemeColors";
 import {Typography, FontWeight, Spacing} from "@/constants/sizes";
+import {useScannerSettingAnnouncement} from "@/hooks/useScannerSettingAnnouncement";
 
 export default function HomeScreen() {
     const colors = useColors();
     const insets = useSafeAreaInsets();
     const styles = useMemo(() => createStyles(colors), [colors]);
     const { t } = useTranslation();
+    useScannerSettingAnnouncement();
 
     return (
         <View style={styles.container}>
